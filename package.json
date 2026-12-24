@@ -1,0 +1,11 @@
+{
+  "name": "bonnie-and-clyde-1934",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run.js",
+    "one-file": "python3 tools/one-file.py"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

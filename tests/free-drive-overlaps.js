@@ -1,0 +1,13 @@
+/* The free drive watched for parts of the overlay covering each other, falling off the screen, or ground cut off. usage: node tests/free-drive-overlaps.js width height [touch] */
+const { game } = require('./lib/game'), fs = require('fs'), [W, H, touch] = [+process.argv[2], +process.argv[3], process.argv[4]];
+(async () => {
+  const { b, p } = await game(W, H, touch ? { hasTouch: true, isMobile: true } : {}); await p.evaluate(fs.readFileSync(__dirname + '/lib/watch.js', 'utf8')); if (touch) await p.evaluate(() => Input.touchMode(true));
+  const r = await p.evaluate(async touch => {
+    Quality.lock = true; Game.resize(); Game.garage(); Game.drive(); if (touch) Input.touchMode(true); const h = Input.held, seen = {}, chk = () => { UI.settle(); Watch.look(); Watch.T += 1 / 60; ['prompt', 'flash', 'mirror', 'say', 'm2', 'strip'].forEach(i => { if (!$(i).hidden && $(i).offsetWidth) seen[i] = (seen[i] || 0) + 1; }); };
+    const hold = (sec, fn) => { for (let i = 0; i < sec * 60; i++) { if (fn) fn(); Game.tick(1 / 60); chk(); if (Game.state === 'print') Game.keep(); } }, c = () => Roam.car, aim = (x, z, v) => () => { const k = c(), e = wrapA(Math.atan2(x - k.x, z - k.z) - k.yaw); h.left = e > .03; h.right = e < -.03; h.up = k.speed < v; h.down = k.speed > v + 2; };
+    hold(6); hold(8, aim(100, 2, 14)); c().place(180, 2, 1.57, 30); Rig.snap(c()); Law.sit(1); Law.rest = 0; hold(14, aim(1200, 2, 40)); hold(6, () => { h.up = h.left = h.right = 0; h.down = c().speed > 1; }); hold(3);
+    const T = Chase.train; for (const n of [0, 1]) { Law.hide(); T.root.visible = true; T.v = Roam.pace = 24; T.x = 760; T.tail = T.x - T.len; T.blew = 9; c().place(700, -80, 0, 30); Rig.snap(c()); hold(9, aim(700, 400, 40)); } Law.reset(c()); Law.sit(2); Law.rest = 0; c().place(1064, 790, 0, 27); Rig.snap(c()); Law.car.place(1064, 768, 0, 27); Law.chase(c(), 'Clyde. Behind us.'); hold(13, aim(1064, 1090, 40)); c().place(1064, 860, 0, 12); Rig.snap(c()); hold(5, aim(1064, 1000, 14)); for (const s of SPOTS) { c().place(s.at[0], s.at[1], 1, 0); Rig.snap(c()); h.up = h.down = h.left = h.right = 0; hold(1.2); Input.hits.use = 1; hold(.8); }
+    c().place(2300, 2, 1.57, 20); Rig.snap(c()); hold(8, aim(2400, 300, 30)); return Object.assign(Watch.report(), { seen });
+  }, touch);
+  console.log('free drive', W + 'x' + H, r.T + ' s,', r.ground, 'seen', JSON.stringify(r.seen)); Object.entries(r.over).forEach(([k, v]) => console.log('   covers:', k, JSON.stringify(v))); Object.entries(r.off).forEach(([k, v]) => console.log('   off the screen:', k, JSON.stringify(v))); console.log('errs', JSON.stringify(p.errs)); await b.close();
+})().catch(e => { console.error('TEST', e.message.slice(0, 700)); process.exit(1); });

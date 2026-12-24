@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bonnie and Clyde 1934</title>
+<meta name="claude:search" content="A 3D browser game set in Stuart, Iowa, in 1934. Play Clyde riding into town and holding up the First National Bank, then Bonnie racing a Rock Island freight train with a posse behind. Or take a free drive: pick a car and a time of day, roam the whole county, collect twelve pictures with true facts, jump ramps and lose the marshal. Ends with a newspaper front page, notes on what really happened, and a screen on who Bonnie and Clyde were, what they changed, and a modern comparison.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17302f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=League+Gothic&family=Limelight&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body data-mode="title" class="menu">
+
+<canvas id="view" aria-label="Game view"></canvas>
+
+<div id="hud">
+  <section id="goal" aria-live="polite" hidden><p id="goal-now"></p><ul id="goal-list"></ul></section>
+  <div id="meters">
+    <div class="meter" id="m1" hidden><span id="m1-l"></span><span id="m1-v" class="note"></span><i><b id="m1-b"></b></i></div>
+    <div class="meter" id="m2" hidden><span id="m2-l"></span><span id="m2-v" class="note"></span><i><b id="m2-b"></b></i></div>
+    <p id="count" hidden></p>
+    <p id="inside"><span id="clock" hidden>0:00</span><span id="shots"></span></p>
+  </div>
+  <div id="mirror" hidden aria-hidden="true"></div>
+  <canvas id="map" hidden aria-label="Map"></canvas>
+  <canvas id="dial" hidden aria-label="Speedometer"></canvas>
+  <div id="tags" aria-hidden="true"></div>
+  <div id="flash" hidden role="status"><strong id="flash-t"></strong><span id="flash-s"></span></div>
+  <div id="low">
+    <div id="prompt" hidden><span id="prompt-t"></span><i><b id="prompt-b"></b></i></div>
+    <p id="say" hidden aria-live="polite"><b id="say-w"></b> <span id="say-t"></span></p>
+    <p id="strip" hidden></p>
+  </div>
+  <button id="b-pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg></button>
+  <button id="skip" type="button" hidden>Skip</button>
+</div>
+
+<div id="pads" aria-label="Touch controls">
+  <div class="pad-drive left">
+    <button type="button" data-act="left" aria-label="Steer left"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M16 4 6 12l10 8z" fill="currentColor"/></svg></button>
+    <button type="button" data-act="right" aria-label="Steer right"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="m8 4 10 8-10 8z" fill="currentColor"/></svg></button>
+  </div>
+  <div class="pad-drive right">
+    <div class="small"><button type="button" data-act="nails" class="only3">Nails</button><button type="button" data-act="use" class="snap">Picture</button><button type="button" data-act="hand" class="only34">Slide</button><button type="button" data-act="horn">Horn</button></div>
+    <div class="pedals"><button type="button" data-act="down">Brake</button><button type="button" data-act="up" class="gas">Gas</button></div>
+  </div>
+  <div class="pad-bank left"><div id="stick" role="application" aria-label="Walk"><div id="stick-knob"></div></div></div>
+  <div class="pad-bank right">
+    <button type="button" data-act="hand">Warning shot</button>
+    <button type="button" data-act="use" class="grab" aria-label="Hold to act"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path d="M8 11V5.2a1.5 1.5 0 0 1 3 0V10V3.8a1.5 1.5 0 0 1 3 0V10V5a1.5 1.5 0 0 1 3 0v8.5c0 4.6-2.4 7.5-6 7.5-3 0-4.6-1.500-6-4.200L3.300 13.600a1.450 1.450 0 0 1 2.500-1.500L8 14.500z" fill="currentColor"/></svg></button>
+  </div>
+</div>
+
+<main>
+  <section id="loading" class="load">
+    <h1>Bonnie &amp; Clyde</h1>
+    <p id="load-t">Opening the map</p>
+    <i id="load-bar"><b id="load-b"></b></i>
+    <noscript><p>This game needs JavaScript.</p></noscript>
+  </section>
+
+  <section id="title" class="screen" hidden>
+    <div class="masthead">
+      <h1>Bonnie <br>&amp; Clyde</h1>
+      <p class="lede">Stuart, Iowa. Monday, April 16, 1934. <br>Rob the First National Bank and outrun the town.</p>
+      <div class="row"><button id="b-start" type="button" class="main" data-first>Start the Stuart job</button><button id="b-free" type="button">Free drive</button><i class="br"></i><button id="b-help" type="button">How to play</button><button id="b-story" type="button">The real story</button><button type="button" data-sound>Sound: on</button></div>
+      <div id="parts" class="row slim" hidden><p><span>Start from</span><span id="best" hidden></span></p><button type="button" data-part="1">The ride in</button><button type="button" data-part="2">The bank</button><button type="button" data-part="3">The getaway</button></div>
+    </div>
+  </section>
+
+  <section id="card" class="screen side" hidden aria-labelledby="card-h">
+    <div class="sheet">
+      <h2 id="card-h"></h2>
+      <div id="card-p"></div>
+      <dl id="card-k" class="keys" data-keys></dl>
+      <p id="card-t" data-touch hidden></p>
+      <button id="b-card" type="button" class="main" data-first></button>
+    </div>
+  </section>
+
+  <section id="garage" class="screen side" hidden aria-labelledby="ga-h">
+    <div class="sheet">
+      <h2 id="ga-h">Free drive</h2>
+      <p>The whole county is open, with no clock and no way to lose. Twelve places are waiting to be photographed.</p>
+      <fieldset><legend>Car</legend><div id="ga-car" class="picks"></div></fieldset>
+      <p id="ga-note" aria-live="polite"></p>
+      <fieldset><legend>Time of day</legend><div id="ga-hour" class="picks"></div></fieldset>
+      <div class="row"><button id="b-drive" type="button" class="main" data-first>Drive</button><button id="b-galbum" type="button">Album</button><button id="b-gback" type="button">Back</button></div>
+    </div>
+  </section>
+
+  <section id="print" class="screen" hidden aria-labelledby="pr-h">
+    <figure class="card">
+      <div id="pr-pic"></div>
+      <figcaption><h2 id="pr-h"></h2><p id="pr-p"></p><p class="src">Source: <a id="pr-a" target="_blank" rel="noopener"></a></p>
+      <div class="row"><button id="b-print" type="button" class="main" data-first>Keep driving</button><span id="pr-n"></span></div></figcaption>
+    </figure>
+  </section>
+
+  <section id="album" class="screen" hidden aria-labelledby="al-h">
+    <div class="al-top"><div><h2 id="al-h">The album</h2><p id="al-p"></p></div><button id="b-aback" type="button" data-first>Back</button></div>
+    <ul id="al-grid"></ul>
+    <h3>Free drive records</h3>
+    <dl id="al-rec"></dl>
+  </section>
+
+  <section id="help" class="screen side" hidden aria-labelledby="help-h">
+    <div class="sheet">
+      <h2 id="help-h">How to play</h2>
+      <p>The job has three parts, and you can restart from any part you have reached. Nobody in the game can be shot or run down.</p>
+      <p>In free drive you can go anywhere in the county. Stop in a yellow ring to take a picture. Stars on the map are jumps. If the marshal comes after you, lose him or let him write you a ticket.</p>
+      <h3 data-keys>In the car</h3>
+      <dl class="keys" data-keys><div><dt>Drive</dt><dd>Arrows or W A S D</dd></div><div><dt>Hurry in town, slide anywhere else</dt><dd>Space</dd></div><div><dt>Take a picture (free drive)</dt><dd>E</dd></div><div><dt>Drop nails</dt><dd>Q</dd></div><div><dt>Horn</dt><dd>H</dd></div><div><dt>Look back</dt><dd>C</dd></div><div><dt>Put the car on the road</dt><dd>R</dd></div></dl>
+      <h3 data-keys>In the bank</h3>
+      <dl class="keys" data-keys><div><dt>Walk</dt><dd>Arrows or W A S D</dd></div><div><dt>Watch people</dt><dd>Mouse, or automatic</dd></div><div><dt>Do things</dt><dd>Hold E or the mouse button</dd></div><div><dt>Warning shot, ceiling only</dt><dd>Space</dd></div></dl>
+      <p data-keys>Pause with P or Esc, mute with M. Game controllers and touch screens work too.</p>
+      <div class="talk" data-touch hidden><h3>In the car</h3><p>Steer with your left thumb. Gas, brake, horn, nails and slide are under your right.</p><h3>In the bank</h3><p>Walk with the stick, and hold the hand to do things. Clyde watches whoever is closest to running. The warning shot goes into the ceiling.</p></div>
+      <button id="b-back" type="button" class="main" data-first>Back</button>
+    </div>
+  </section>
+
+  <section id="pause" class="screen side" hidden aria-labelledby="pause-h">
+    <div class="sheet">
+      <h2 id="pause-h">Paused</h2>
+      <p class="quiet">The game is paused.</p>
+      <div class="free where" hidden><canvas id="county" role="img" aria-label="Map of the county, with the pictures, the jumps and your car"></canvas><p class="legend"><span><i class="todo"></i>Picture</span><span><i class="got"></i>Taken</span><span><i class="jump"></i>Jump</span><span><i class="you"></i>You</span></p></div>
+      <div class="free" hidden role="group" aria-labelledby="hour-h"><h3 id="hour-h">Time of day</h3><div class="picks"><button type="button" data-hour="morning">Morning</button><button type="button" data-hour="evening">Evening</button><button type="button" data-hour="night">Night</button></div></div>
+      <div class="stack"><button id="b-resume" type="button" class="main" data-first>Resume</button><button id="b-road" type="button">Put the car on the road</button><button id="b-check" type="button" hidden></button><button id="b-restart" type="button">Restart this part</button><button id="b-album" type="button" class="free" hidden>Album</button><button id="b-garage" type="button" class="free" hidden>Change cars</button><button id="b-help2" type="button">How to play</button><button type="button" data-sound>Sound: on</button><button id="b-quit" type="button">Quit to title</button></div>
+    </div>
+  </section>
+
+  <section id="fail" class="screen side" hidden aria-labelledby="fail-h">
+    <div class="sheet bad">
+      <h2 id="fail-h"></h2>
+      <p id="fail-p"></p>
+      <div class="stack"><button id="b-retry" type="button" class="main" data-first>Try again</button><button id="b-fquit" type="button">Quit to title</button></div>
+    </div>
+  </section>
+
+  <section id="paper" class="screen" hidden aria-label="Results">
+    <article class="paper">
+      <header><p class="flag">The Prairie Lantern</p><p class="folio"><span>Printed for this game</span><span>Tuesday, April 17, 1934</span><span>Two cents</span></p></header>
+      <h2 id="np-h"></h2>
+      <p id="np-s" class="deck"></p>
+      <div class="cols">
+        <figure><canvas id="np-photo" role="img" aria-label="Halftone picture from your run"></canvas><figcaption id="np-c"></figcaption></figure>
+        <div class="story"><p id="np-1"></p><p id="np-2"></p></div>
+        <div class="run"><h3>Your run</h3><dl id="np-r"></dl><p id="np-best" hidden>Your best clean run so far.</p></div>
+      </div>
+      <div class="row"><button id="b-next" type="button" class="main" data-first>Next: the real story</button><button id="b-again" type="button">Play again</button><button id="b-title" type="button">Back to title</button></div>
+
+      <section class="facts">
+        <h2>What really happened</h2>
+        <div class="two">
+          <div>
+            <p>At about ten past nine on Monday, April 16, 1934, a man asked the assistant cashier of the First National Bank, at North Division and Second Street in Stuart, to change a $20 bill. When the cashier looked up, he was facing a gun. The two robbers were later identified as Clyde Barrow and Henry Methvin. The young woman in a red dress who waited in the car was Bonnie Parker.</p>
+            <p>They put the silver from the counter and the bills from a drawer into a red and white striped bag. A time lock kept the safe shut. A man who walked in to make a deposit was sent behind the counter, and hid his bank book. Everyone was shut in the vault until someone came in, heard voices and let them out. Nobody was hurt.</p>
+            <p>They drove a block south and left town east on Highway&nbsp;6. Two carloads of Stuart men followed them through Dexter and lost the trail. The bank never said exactly what was taken. About $1,500 is the usual figure, and the Stuart Herald guessed it “probably wasn’t over $1500 and possibly less.”</p>
+          </div>
+          <div>
+            <p>Accounts differ on the car. The Herald reported a Pontiac with Iowa plate 13-1234, and a plaque on the building says an Oldsmobile. The car in this game is the Oldsmobile with the Herald’s plate on it. A rough patch in the bank’s ceiling is still pointed out as the mark of a shot.</p>
+            <p>The game leaves out the worst of it. The gang is believed to have killed at least nine lawmen and four civilians. Bonnie Parker and Clyde Barrow were shot dead by a posse near Gibsland, Louisiana, on May 23, 1934, 37&nbsp;days after Stuart.</p>
+            <h3>What this game made up</h3>
+            <p>Only the first two turns of the getaway are real. The rest of the road is invented, and so are the freight train race, the marshal, the errands, the money in the vault, the farm lane and the barn, the nails, the change of cars, and everything anyone says. The shops around the bank are invented too.</p>
+            <p>So is most of the free drive: its county roads, its three jumps, and a marshal who chases speeders. The bank, the Rock Island depot, All Saints and the White Pole Road are real places, drawn loosely. The notes in the album are true.</p>
+          </div>
+        </div>
+        <h3>Where the facts come from</h3>
+        <ul class="links">
+          <li><a href="https://stuartia.com/chamber/bonnie-and-clyde-bank-robbery/" target="_blank" rel="noopener">City of Stuart: the robbery</a></li>
+          <li><a href="https://www.kcci.com/article/iowa-history-looking-back-at-bonnie-and-clyde-stuart-bank-robbery-dexter-shootout/43826571" target="_blank" rel="noopener">KCCI: looking back at Stuart and Dexter</a></li>
+          <li><a href="https://www.kcci.com/article/staurt-iowa-last-bank-bonnie-and-clyde-robbed-renovated/43830337" target="_blank" rel="noopener">KCCI: the mark on the ceiling</a></li>
+          <li><a href="https://joynealkidney.com/2024/04/16/stuart-bank-robberies/" target="_blank" rel="noopener">Joy Neal Kidney: Stuart bank robberies</a></li>
+          <li><a href="https://www.hmdb.org/m.asp?m=44837" target="_blank" rel="noopener">Historical Marker Database</a></li>
+          <li><a href="https://whoradio.iheart.com/content/2025-11-20-a-stuart-bank-robbed-by-bonnie-and-clyde-is-getting-a-new-life" target="_blank" rel="noopener">WHO Radio: the building today</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Bonnie_and_Clyde" target="_blank" rel="noopener">Wikipedia: Bonnie and Clyde</a></li>
+        </ul>
+        <div class="row"><button id="b-next2" type="button" class="main">Next: the real story</button></div>
+      </section>
+    </article>
+  </section>
+
+  <section id="story" class="screen" hidden aria-labelledby="st-h">
+    <div class="st st-ink">
+      <div class="row slim"><button id="b-back3" type="button">Back to title</button></div>
+      <div class="st-top">
+        <div>
+          <h2 id="st-h" tabindex="-1" data-first>Did Bonnie and Clyde make the Twenties roar?</h2>
+          <p><strong>No.</strong> They spent the 1920s growing up poor around Dallas, and almost nobody had heard of them. Their crimes made headlines from 1932 to 1934, during the Great Depression.</p>
+          <p>But the Twenties had filled the country with cars, movie stars and picture newspapers, and that was the world that made them famous.</p>
+        </div>
+        <figure class="prints">
+          <canvas id="st-1" width="1000" height="750" role="img" aria-label="Bonnie and Clyde posing beside their car in front of a barn"></canvas>
+          <canvas id="st-3" width="600" height="770" role="img" aria-label="Clyde beside the car in a suit and hat"></canvas>
+          <canvas id="st-2" width="600" height="770" role="img" aria-label="Bonnie beside the car with a hand on her hip"></canvas>
+          <figcaption>Pictures made for this game, in the style of the snapshots that made the pair famous.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="st st-butter">
+      <h3>Their crimes came after the Twenties ended</h3>
+      <div class="years" role="img" aria-label="Timeline from 1920 to 1935. The Roaring Twenties last until October 1929, then the Great Depression begins. Bonnie and Clyde grow up during the Twenties and commit their crimes from 1932 to May 1934.">
+        <div class="era"><span>The Roaring Twenties</span><span>Great Depression</span></div>
+        <div class="tick"><i>1920</i><i>1925</i><i>1930</i><i>1935</i></div>
+        <div class="life"><span>Growing up around Dallas</span><span></span></div>
+        <p>Their crimes, 1932 to 1934</p>
+      </div>
+      <ol class="dates">
+        <li><b>1926</b><span>Clyde, 17, is arrested for the first time, over a rental car he kept too long.</span></li>
+        <li><b>1929</b><span>The stock market crashes in October, and the boom is over.</span></li>
+        <li><b>1930</b><span>Bonnie, 19, and Clyde, 20, meet in West Dallas in January. He goes to prison that spring.</span></li>
+        <li><b>1932</b><span>Clyde is paroled in February, and the gang’s robberies begin.</span></li>
+        <li><b>1933</b><span>Police find their snapshots in Joplin, Missouri, and the country learns their names.</span></li>
+        <li><b>1934</b><span>They rob the bank in Stuart on April&nbsp;16. Officers shoot them dead on May&nbsp;23.</span></li>
+      </ol>
+      <h3>What the Twenties gave them</h3>
+      <div class="four">
+        <div><h4>Cars</h4><p>The country had about 8 million registered cars in 1920 and 23 million in 1929. The gang stole fast ones and lived in them.</p></div>
+        <div><h4>Movie stars</h4><p>Americans went to the movies tens of millions of times a week. Bonnie loved them and dreamed of acting.</p></div>
+        <div><h4>Picture newspapers</h4><p>Tabloids such as New York’s Daily News, founded in 1919, sold crime stories with big photographs.</p></div>
+        <div><h4>None of the money</h4><p>The boom passed West Dallas by. When Clyde’s family first came there, they slept under their wagon.</p></div>
+      </div>
+    </div>
+
+    <div class="st st-barn">
+      <h3>What they changed</h3>
+      <p class="lead">Their role was to be a new kind of celebrity criminal. The Twenties already had a famous gangster in Al Capone, but Bonnie and Clyde were a young couple whom people knew from their own snapshots. They helped change the country’s news, laws and movies.</p>
+      <div class="pairs">
+        <div><h4>Criminals became celebrities</h4><p>When police raided the gang’s hideout in Joplin in April 1933, they found a camera and rolls of film. The local paper printed the pictures and sent them out on the news wires. Within days the couple were famous across the country.</p></div>
+        <div><h4>A woman shared the headlines</h4><p>One joke photo showed Bonnie with a pistol and a borrowed cigar, and newspapers called her a cigar-smoking gun moll. The label was wrong, but it put a young woman at the center of a gangster story, where the papers usually put men.</p></div>
+        <div><h4>Crime laws went national</h4><p>The gang raced across state lines, where local officers could not follow. Gangs like theirs and John Dillinger’s pushed Congress to act. On May&nbsp;18, 1934, robbing a national bank became a federal crime, 32 days after the First National in Stuart was robbed.</p></div>
+        <div><h4>Hollywood changed its style</h4><p>The 1967 film Bonnie and Clyde, with its bloody ending, helped start a new era in American movies. Artists still borrow the names: Jay-Z and Beyoncé had a hit with “’03 Bonnie &amp; Clyde” in 2002.</p></div>
+      </div>
+      <div class="toll"><p class="n"><b>13</b> murders</p><div><p>That is how many the FBI says the pair were believed to have committed. Some people cheered them anyway, angry at banks that had taken homes and farms. Much of that support was gone after two highway patrolmen were shot dead near Grapevine, Texas, on Easter Sunday 1934.</p><p>The gang mostly robbed small stores and gas stations, often for less than $10.</p></div></div>
+    </div>
+
+    <div class="st st-sky">
+      <h3>Someone like them today: the Barefoot Bandit</h3>
+      <p class="lead">From 2008 to 2010 a teenager named Colton Harris-Moore stayed ahead of the police in stolen cars, boats and small planes. Like Bonnie and Clyde, he became a folk hero to strangers, and a picture he took of himself helped do it.</p>
+      <table class="versus">
+        <thead><tr><td></td><th scope="col">Bonnie and Clyde, 1930s</th><th scope="col">Barefoot Bandit, 2010</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">The picture</th><td>Snapshots police found at a hideout</td><td>Self-portraits police found on a stolen camera</td></tr>
+          <tr><th scope="row">How it spread</th><td>Newspapers and news wires</td><td>News sites and Facebook</td></tr>
+          <tr><th scope="row">The crowd</th><td>Thousands at Bonnie’s funeral, 20,000 by one count</td><td>More than 80,000 fans on Facebook</td></tr>
+          <tr><th scope="row">The harm</th><td>Believed to have murdered 13 people</td><td>Accused of more than 100 <span class="nb">break-ins</span>, with losses of over $1&nbsp;million</td></tr>
+          <tr><th scope="row">The end</th><td>Shot dead by officers in 1934</td><td>Prison, and his movie money went to his victims</td></tr>
+        </tbody>
+      </table>
+      <p class="lead">True-crime shows and viral crime videos can do the same thing today. People come to know the criminal’s face long before they learn who was hurt.</p>
+    </div>
+
+    <div class="st st-bone">
+      <h3>The main facts</h3>
+      <dl class="who">
+        <div><dt>Bonnie Parker</dt><dd>Born October&nbsp;1, 1910, in Rowena, Texas. She did well in school, wrote poems and worked as a waitress.</dd></div>
+        <div><dt>Clyde Barrow</dt><dd>Born March&nbsp;24, 1909, near Telico, Texas, into a large and poor farming family.</dd></div>
+        <div><dt>The gang</dt><dd>Clyde’s brother Buck, Buck’s wife Blanche, W. D. Jones, Raymond Hamilton and Henry Methvin rode with them at different times.</dd></div>
+        <div><dt>Where they went</dt><dd>Mostly Texas, Oklahoma, Missouri, Arkansas, Iowa and Louisiana.</dd></div>
+        <div><dt>How it ended</dt><dd>Six officers led by Frank Hamer ambushed their car near Gibsland, Louisiana, on May&nbsp;23, 1934. Bonnie was 23 and Clyde was 25.</dd></div>
+        <div><dt>Afterward</dt><dd>In one of her last poems, Bonnie pictured the two of them buried side by side. They lie in separate Dallas cemeteries.</dd></div>
+      </dl>
+      <h4>Where the facts come from</h4>
+      <ul class="links">
+        <li><a href="https://www.fbi.gov/history/famous-cases/bonnie-and-clyde" target="_blank" rel="noopener">FBI: Bonnie and Clyde</a></li>
+        <li><a href="https://www.pbs.org/wgbh/americanexperience/films/bonnieclyde/" target="_blank" rel="noopener">PBS American Experience: Bonnie &amp; Clyde</a></li>
+        <li><a href="https://www.smithsonianmag.com/history/the-irresistible-bonnie-parker-59411903/" target="_blank" rel="noopener">Smithsonian: the Joplin photographs</a></li>
+        <li><a href="https://www.seattletimes.com/entertainment/books/go-down-together-the-real-true-story-of-bonnie-and-clyde/" target="_blank" rel="noopener">Seattle Times: on Jeff Guinn’s “Go Down Together”</a></li>
+        <li><a href="https://en.wikipedia.org/wiki/Bonnie_and_Clyde" target="_blank" rel="noopener">Wikipedia: Bonnie and Clyde</a></li>
+        <li><a href="https://blog.smu.edu/engagedallas/resource-library/history-of-west-dallas/1920s-unwanted-families-including-clyde-barrows-settle-in-untended-part-of-dallas" target="_blank" rel="noopener">SMU: West Dallas in the 1920s</a></li>
+        <li><a href="https://www.wttw.com/chicago-stories/al-capones-bloody-business/catching-capone" target="_blank" rel="noopener">WTTW Chicago: Al Capone as a celebrity</a></li>
+        <li><a href="https://www.fhwa.dot.gov/ohim/Summary95/mv201.pdf" target="_blank" rel="noopener">Federal Highway Administration: cars by year</a></li>
+        <li><a href="https://fraser.stlouisfed.org/title/bank-robbery-act-5843" target="_blank" rel="noopener">Bank Robbery Act of May 18, 1934</a></li>
+        <li><a href="https://en.wikipedia.org/wiki/Bonnie_and_Clyde_(film)" target="_blank" rel="noopener">Wikipedia: the 1967 film</a></li>
+        <li><a href="https://www.cnn.com/2010/CRIME/07/12/barefoot.bandit/" target="_blank" rel="noopener">CNN: Barefoot Bandit, folk hero or crook?</a></li>
+        <li><a href="https://www.seattletimes.com/seattle-news/law-justice/hollywood-studio-pays-1-million-to-settle-barefoot-bandits-restitution/" target="_blank" rel="noopener">Seattle Times: the movie money and the victims</a></li>
+      </ul>
+      <div class="row"><button id="b-again2" type="button" class="main">Play again</button><button id="b-free2" type="button">Free drive</button><button id="b-back2" type="button">Back to the front page</button><button id="b-title2" type="button">Back to title</button></div>
+    </div>
+  </section>
+</main>
+
+<script src="js/start.js"></script>
+</body>
+</html>
