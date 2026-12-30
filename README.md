@@ -3,7 +3,7 @@
 A 3D browser game set in Stuart, Iowa, in 1934.
 
 - **The Stuart job** has three parts. Ride into town as Clyde, hold up the First National Bank, then outrun the posse as Bonnie. It ends with a newspaper front page and a page on what really happened.
-- **Free drive** opens the whole county in the morning, evening or night. There are twelve pictures to take, each with a true fact, three jumps, and a marshal to lose.
+- **Free drive** opens the whole county in the morning, evening or night. There are twelve pictures to take, each with a true fact, three jumps, and a marshal to lose. The road north crosses a lake on a long bridge, and on the other side is a city to drive around in.
 
 ## Play
 
@@ -28,6 +28,26 @@ Choose **Code**, then **Download ZIP**, unzip it, and open `index.html` in a bro
 
 P or Esc pauses and M mutes. Touch screens and game controllers work too.
 
+## The picture
+
+Everything is drawn by the game's own code while it runs. There are no picture files.
+
+| | Where to see it | File |
+| --- | --- | --- |
+| PBR materials | Every surface has its own roughness, metal and shine. Lacquer and chrome on the cars, brick, wet paving. | `js/paint.js` |
+| Ridged fractal terrain | The mountains all around the horizon. | `js/ridge.js` |
+| Procedural foliage | Trees grown twig by twig, and grass that bends in the wind and flattens under the wheels. | `js/plants.js` |
+| Particle simulation | Leaves, gravel, sparks, splashes, cinders from the engine, fireflies after dark. | `js/motes.js` |
+| Procedural city | Over the bridge at the end of the north road. | `js/city.js`, `js/streets.js` |
+| Screen-space reflections | Puddles in town, streets in the city, the lake. | `js/film.js` |
+| Ocean wave spectrum | The lake: 4,096 waves from the JONSWAP spectrum, added up with a Fourier transform. | `js/lake.js` |
+| Ray-marched vapor | Dust behind the cars, smoke from the engine, steam from the gratings in the city. | `js/util.js` |
+| Volumetric clouds | The sky, at every hour. | `js/sky.js` |
+| God rays | Look toward the sun, through trees or between buildings. | `js/film.js` |
+| Anamorphic lens | Long flat streaks from the sun, headlights and street lamps, and wide bars in the story scenes. | `js/film.js` |
+
+There are four picture levels. The game measures how fast the computer is, picks one, and changes it while you play if it has to. The lowest leaves out sun shadows, screen-space reflections, god rays and the lens. **Picture** in the pause menu switches between automatic, best and fastest. It needs a browser with WebGL 2.
+
 ## What is true
 
 **The real story**, on the title screen, says what happened in Stuart, what the game made up, and where the facts come from. Each picture in the free drive links to its source.
@@ -44,9 +64,11 @@ P or Esc pauses and M mutes. Touch screens and game controllers work too.
 A few things to know before changing the code:
 
 - `js/start.js` lists the scripts in the order they load. They share one set of top-level names, so a new name has to be unique.
+- The materials, the light and the haze are one shader, `pbr()` in `js/paint.js`. A cloned material loses it, so make a new one instead.
 - Distances are in metres: x runs east, z runs south, y is up. A car with yaw 0 faces south.
 - `World.rnd()` lays out the town from a fixed seed. Adding or removing a call moves everything placed after it.
 - The tests take over the game's loop by looking for `this.frame(` in it.
+- Shaders are compiled without waiting for errors. `node tests/pictures.js 3` draws fifteen places at the best level and reports any shader that fails.
 
 ## Made with
 

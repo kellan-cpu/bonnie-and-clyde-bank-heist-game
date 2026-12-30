@@ -86,7 +86,7 @@ class Road {
 
 /* ================= THE WORLD ================= */
 const World = {
-  roads: [], byId: {}, segs: new Map(), solids: new Map(), regions: new Map(), blocks: [], pads: [], bucks: [], posts: [], lines: [], trees: 0,
+  roads: [], byId: {}, segs: new Map(), solids: new Map(), regions: new Map(), blocks: [], pads: [], bucks: [], stood: [], posts: [], lines: [], trees: 0,
 
   init(scene) {
     this.scene = scene; this.rnd = rng(1934);
@@ -96,7 +96,7 @@ const World = {
   /* staged so the title can show progress */
   *build() {
     yield ['Grading the roads', .05];
-    this.profileRoads();
+    City.plan(); this.profileRoads();
     yield ['Plowing the fields', .15];
     this.buildTerrain();
     yield ['Raising Division Street', .5];
@@ -108,7 +108,7 @@ const World = {
     yield ['Painting the poles white', .88];
     this.buildRail(); this.buildPoles(); this.finish();
     yield ['Letting it all grow', .9];
-    Plants.init(this.scene); Meadow.init(this.scene);
+    Streets.plan(); Plants.init(this.scene); Meadow.init(this.scene);
     yield ['Building the city', .92];
     Ridge.build(this.scene); City.build(this.scene);
     yield ['Hanging the sky', .96];
@@ -245,6 +245,7 @@ const World = {
   },
   extra: null, /* {ramps, tracks}: wooden ramps are land, so they throw a car the way a hill does */
   footing(x, z, o) {
+    if (z < -600 && x > 734 && City.foot(x, z, o)) return o;
     if (z < -580 && Math.hypot(x - ISLE.x, z - ISLE.z) < ISLE.r - 6) { const n = this.nearRoad(x, z, null, true); o.on = n && n.e <= 0 ? n.r : null; o.step = 0; o.surf = 'gravel'; o.y = o.on ? n.y : ISLE.y; return o; } /* the landing at the end of the causeway */
     const n = this.nearRoad(x, z, null, true), tz = Math.abs(z - TRACK_Z), bed = tz < 4.2 ? TRACK_Y * (1 - smooth(1.9, 4.2, tz)) : 0;
     o.on = null; o.surf = 'field'; o.step = 0;
@@ -304,6 +305,7 @@ const World = {
     const S = 200, g = {}; this.tiles = [];
     const yAt = (x, z) => {
       if (this.inTown(x, z, 6)) return this.inTown(x, z, -9) ? -.6 : -.06; /* under the town, but level with it round the edge */
+      if (z < -600 && x > 734) return this.cityD(x, z) > 3 ? CITY.y - 2 : this.land(x, z); /* under the bridge, and under the streets of the city */
       const y = this.ground(x, z, g).y, n = this.nearRoad(x, z);
       if (Math.abs(z - TRACK_Z) < 7) return y - .9;
       if (n) { const br = n.r.bridge; if (br && n.s > br[0] - 2 && n.s < br[1] + 2) return n.e <= 1 ? this.land(x, z) : y; if (n.e < 9) return y - .55; }

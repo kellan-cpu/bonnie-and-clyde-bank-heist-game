@@ -55,7 +55,7 @@ const Water = {
   LIB: `uniform sampler2D uSlope0, uSlope1; uniform vec4 uWaveK;
     vec4 slopes(vec2 q, float l) { return mix(textureLod(uSlope0, q, l), textureLod(uSlope1, q, l), uWaveK.x); }
     vec2 slopeAt(vec3 w, float d) {
-      if (w.y > -3.2) return vec2(0.); float px = d * .0017; vec2 p = w.xz;
+      if (w.y > -3.2) return vec2(0.); float px = d * .0017 / sqrt(clamp((cameraPosition.y - w.y) / d, .012, 1.)); vec2 p = w.xz; /* seen flat, one dot of the picture covers a long strip of water */
       if (w.z > 0.) { p *= 7.; px *= 7.; vec2 a = slopes(p / 58., log2(max(1., px / .9))).xy, b = slopes(vec2(p.y, -p.x) / 23. + .3, log2(max(1., px / .36))).yx; return (a + b * .6) * .3; }
       vec2 q = vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8), a = slopes(p / 58., log2(max(1., px / .9))).xy, b = slopes(q / 17.3 + .37, log2(max(1., px / .27))).xy, c = slopes(p.yx / 5.1 + .11, log2(max(1., px / .08))).yx;
       return a + vec2(b.x * .8 + b.y * .6, b.y * .8 - b.x * .6) * .5 + c * .3;
@@ -67,13 +67,13 @@ const Water = {
       fragmentShader: `varying vec3 w; varying vec3 s; ${AIRLIB} ${LAMPLIB} ${this.LIB}
         void main() {
           vec3 e = cameraPosition - w; float d = length(e); e /= d; bool creek = w.z > 0.; vec2 g = slopeAt(w, d); vec3 n = normalize(vec3(-g.x, 1., -g.y)); float c = clamp(dot(e, n), 0., 1.), F = wetF(c);
-          vec3 r = reflect(-e, n); r.y = max(r.y, .003); r = normalize(r); float lod = clamp(log2(max(1., d * .0017 / .9)) / 5., 0., 1.);
+          float lod = creek ? 0. : clamp(log2(max(1., d * .0017 / sqrt(clamp(e.y, .012, 1.)) / .9)) / 4., 0., 1.); F = mix(F, wetF(c + .17), lod); vec3 r = reflect(-e, n); r.y = max(r.y, .003) + .2 * lod; r = normalize(r); /* far off, the sides of the waves that face you are most of what you see: they mirror the sky higher up, and less of it */
           /* what comes back up out of it: green over the sand, dark where it is deep, and light through the crests */
           vec3 sky = uAmb + uSun * max(uAt.y, .06) * .5, bed = creek ? vec3(.16, .125, .07) : vec3(.22, .19, .12), deep = creek ? vec3(.022, .035, .024) : vec3(.009, .052, .06), t = exp(-max(s.x, 0.) * vec3(1.1, .5, .62));
           vec3 body = mix(deep, bed, t) * sky + vec3(.02, .1, .085) * uSun * smoothstep(-.05, .5, s.y) * s.z * (.25 + .75 * pow(max(0., dot(-e, uAt)), 3.));
           vec3 col = body * (1. - F) + envAt(r, .04 + lod * .1) * F;
           /* the sun on the water: thousands of small mirrors near by, one long path far away */
-          vec3 h = normalize(e + uAt); float a = mix(.045, .16, lod); a *= a; float nh = max(dot(n, h), 0.), q = nh * nh * (a * a - 1.) + 1., spec = a * a / (3.14159 * q * q) * (.02 + .98 * pow(1. - max(dot(h, e), 0.), 5.)) * .25 / max(.12, dot(n, e)); col += uSun * min(spec, 40.) * smoothstep(0., .04, uAt.y);
+          vec3 h = normalize(e + uAt); float a = mix(.045, .2, lod); a *= a; float nh = max(dot(n, h), 0.), q = nh * nh * (a * a - 1.) + 1., spec = a * a / (3.14159 * q * q) * (.02 + .98 * pow(1. - max(dot(h, e), 0.), 5.)) * .25 / max(.12, dot(n, e)); col += uSun * min(spec, 40.) * smoothstep(0., .04, uAt.y);
           if (uGlow > 0.) col += lampsOn(w, vec3(0., 1., 0.)) * uGlow * .08;
           /* foam: where crests fold over, and along the edge */
           float f = creek ? 0. : slopes(w.xz / 58., 0.).z * s.z, lace = vn2(w.xz * 2.3 + g * 2.) * .6 + vn2(w.xz * 7.1 - g * 3.) * .4, edge = smoothstep(creek ? .22 : .6, .0, s.x - .12 * sin(uTime * .9 + vn2(w.xz * .12) * 9.)); f = max(f * smoothstep(.3, .7, lace), edge * smoothstep(.42, .62, lace + edge * .22)) * (1. - lod); col = mix(col, vec3(.72, .74, .7) * (uAmb + uSun * max(uAt.y, .05) * .8), f * .8);

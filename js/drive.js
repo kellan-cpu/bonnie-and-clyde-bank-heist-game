@@ -146,7 +146,7 @@ class Driver {
     const k = this.car, v = k.speed, n = this.route.near(k.x, k.z, this.hint); this.hint = n.i; this.s = n.s; this.dev = n.d;
     const c = this.c; c.hand = 0;
     if (this.back > 0) { this.back -= dt; c.gas = 0; c.brake = 1; c.steer = this.backSteer; k.step(dt, c); return; }
-    let tx, tz; const look = 7 + v * .55;
+    let tx, tz; const look = (this.close || 7) + v * .55;
     if (this.target) { tx = this.target.x; tz = this.target.z; } else { const p = this.route.at(n.s + look, this.off, this.p); tx = p.x; tz = p.z; }
     const err = wrapA(Math.atan2(tx - k.x, tz - k.z) - k.yaw);
     c.steer = clamp(err * 2.6 - k.yr * .12, -1, 1);

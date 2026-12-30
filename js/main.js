@@ -18,7 +18,7 @@ const Game = {
 
   /* ================= boot ================= */
   async boot(hot = {}) {
-    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.load(); if (hot.open) this.open = Math.max(this.open, hot.open); this.tidy(Object.assign({}, hot.album, this.album), Object.assign({}, hot.roam, this.roam));
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; Plants.U.uBreeze.value = this.calm ? .22 : 1; this.load(); if (hot.open) this.open = Math.max(this.open, hot.open); this.tidy(Object.assign({}, hot.album, this.album), Object.assign({}, hot.roam, this.roam));
     const bar = (t, f) => { $('load-t').textContent = t; $('load-b').style.width = Math.round(f * 100) + '%'; }, rest = () => new Promise(r => setTimeout(r, 0));
     let gl = null; try { gl = this.gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); if (!gl.capabilities.isWebGL2) throw 0; } catch (e) { return this.broken('This game needs WebGL 2, and the browser would not start it. Try another browser, or turn on hardware acceleration in its settings.'); }
     Film.init(gl); gl.debug.checkShaderErrors = false; /* asking about each shader as it is made would make them queue up */
@@ -79,7 +79,7 @@ const Game = {
   /* ================= playing ================= */
   fresh(part) { this.leavePart(); this.carry = freshCarry(); if (part > 1) this.carry.heat = 20; if (part > 2) { this.carry.take = 1500; this.carry.vaulted = true; this.carry.heat = 45; this.carry.partial = true; } if (part === 2) this.carry.partial = true; this.go(part); },
   go(part, straight) { if (this.part && this.part !== part) this.leavePart(); Quality.again(); this.part = part; this.cp = 0; this.carry.ease = 0; this.saved[part] = Object.assign({}, this.carry); if (part > this.open) { this.open = part; this.save(); } this.enter(0); if (straight) UI.keys(part, 11); else this.card(part); },
-  enter(cp) { Cut.on = false; document.body.dataset.part = this.part; PARTS[this.part].enter(this.carry, cp); this.state = 'play'; Input.clear(); World.tick = 0; /* pick out the scenery for this place, not the last one */ this.step(1 / 60); },
+  enter(cp) { Cut.on = false; document.body.dataset.part = this.part; if (this.part < 4) Day.set('morning'); PARTS[this.part].enter(this.carry, cp); this.state = 'play'; Input.clear(); World.tick = 0; /* pick out the scenery for this place, not the last one */ this.step(1 / 60); },
   card(n) {
     const c = CARDS[n]; this.state = 'card'; UI.sayT = Math.max(UI.sayT, 0); $('card-h').textContent = c.h; const p = $('card-p'); p.textContent = ''; c.p.forEach(t => { const e = document.createElement('p'); e.textContent = t; p.append(e); });
     const k = $('card-k'); k.textContent = ''; c.keys.forEach(([a, b]) => { const r = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; r.append(x, y); k.append(r); }); $('card-t').textContent = c.touch; UI.keyHints(); $('b-card').textContent = c.go; this.screen('card'); Sound.drive(null, false);
@@ -121,7 +121,12 @@ const Game = {
     Sky.step(gl, this.aged || 0); Water.step(this.aged || 0); this.aged = 0; if (indoors) Bank.picture(gl); else { this.look(Rig.cam); if (this.state === 'play' && !Cut.on && (this.part === 3 || (this.part === 4 && Law.state === 'chase' && !Roam.shot && !Roam.from))) Mirror.draw(gl); else Mirror.hide(); if (this.part === 3 && !Cut.on) Hurt.draw(gl); }
   },
   /* one picture of the country, on the whole page or on a part of it */
-  look(cam, view) { const p = PARTS[this.part], c = p && p.car; Plants.place(cam, Mirror.shown ? 420 : 0); Meadow.step(this.gl, cam, c && c.x !== undefined ? c : null); Film.draw(this.gl, this.world, cam, this.air, { sun: World.sun, view }); },
+  look(cam, view) { const p = PARTS[this.part], c = p && p.car; Plants.place(cam, Mirror.shown ? 420 : 0); Streets.place(cam); this.under(cam); Meadow.step(this.gl, cam, c && c.x !== undefined ? c : null); Film.draw(this.gl, this.world, cam, this.air, { sun: World.sun, view }); },
+  /* the ten cars nearest the camera, for the dark patch that each of them has under it */
+  under(cam) {
+    const p = cam.position, L = [], add = (x, z, yaw, l) => { const d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < 4900) L.push([d, x, z, yaw, l]); }; Object.values(Cast.cars).forEach(c => { if (c.root.visible && !(c.air && c.y - c.g.y > .5)) add(c.x, c.z, c.yaw, c.kind === 'truck' ? 3 : 2.2); });
+    World.stood.forEach(q => add(...q)); if (Streets.all && Streets.all.visible) Streets.cars.forEach(q => add(q.x, q.z, q.yaw, 2.2)); L.sort((a, b) => a[0] - b[0]); AIR.cars.value.forEach((v, i) => { const q = L[i]; q ? v.set(q[1], q[2], q[3], q[4]) : v.set(0, 1e5, 0, 2); });
+  },
   /* one frame from a camera set down beside the crossing, wide enough for both the car and the engine */
   shoot() {
     const gl = this.gl, cam = this.pcam || (this.pcam = new THREE.PerspectiveCamera(44, 1.5, .4, 9000)), c = Chase.car, T = Chase.train, at = Chase.hop && !Chase.crossed ? c.x : CROSS_X, x = at + 15, z = TRACK_Z + 17, a = Math.atan2(c.x - x, c.z - z), b = Math.atan2(Math.max(T.x, at - 90) - x, TRACK_Z - z), d = wrapA(b - a), m = a + d * .5, h = clamp(Math.abs(d) + .34, .62, 1.2);
@@ -136,7 +141,7 @@ const PARTS = [null, Town, Bank, Chase, Roam], _dir = new THREE.Vector3(), clock
 const Title = {
   enter() {
     Cast.hide(); World.restorePosts(); World.shadowSpan(46); Puff.clear(); Debris.a.forEach(p => { p.t = Math.min(p.t, .01); });
-    this.car = Cast.car('show', 'olds', [], {}); this.b = Cast.person('bonnieT', LOOKS.bonnie); this.c = Cast.person('clydeT', LOOKS.clyde); World.tick = 0; this.t = 0; this.stage(); this.frame(.016);
+    Day.set('dawn'); this.car = Cast.car('show', 'olds', [], {}); this.b = Cast.person('bonnieT', LOOKS.bonnie); this.c = Cast.person('clydeT', LOOKS.clyde); World.tick = 0; this.t = 0; this.stage(); this.frame(.016);
   },
   /* set the car and the couple down where this window has room for them */
   stage() {

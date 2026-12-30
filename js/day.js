@@ -1,16 +1,16 @@
 'use strict';
-/* Morning, evening and night, and the first light the title is seen in. The job itself always happens in the morning, as it did;
+/* Morning, evening and night, and the first light the title is seen in, with the sun coming up behind the city. The job itself always happens in the morning, as it did;
    free driving can be done at any of the three.
    sky: ten colours from the horizon by the sun to the far side. at: where the sun or moon is seen. dir: where its light comes from, a little steeper, so that roads do not lie in shadow.
    The rest are amounts of light, and 1 is about what a sheet of paper gives back in shade. */
 const DAYS = {
   dawn: {
-    sky: [0xffe2a4, 0xfccf8f, 0xf2bd8d, 0xe2b498, 0xc9b1a6, 0xa9aeb0, 0x8aa4ae, 0x6e94a6, 0x55809a, 0x416b8a], gain: .95, at: [.955, .125, -.27], disc: [.0135, 46], face: [1, .8, .5], halo: [1.2, .7, .3],
-    cloud: [2.6, 1.55, .78], shade: [.4, .4, .5], cover: .52, ground: [.2, .17, .12], hemi: [[.6, .62, .72], [.34, .27, .18]], sun: [2.9, 1.82, .9], dir: [.93, .3, -.21], haze: [1 / 3000, 1.2], mist: [.0021, 16, -6, 1600], amb: [.46, .47, .55], sign: 0xefe0c4, glow: 0, moon: 0, expo: .74
+    sky: [0xffd07a, 0xffb866, 0xf99f66, 0xe88c76, 0xc88893, 0x9c87a6, 0x7488ad, 0x5585a9, 0x3f779b, 0x2e648a], gain: .95, at: [.87, .115, -.47], disc: [.0135, 46], face: [1, .8, .5], halo: [.8, .44, .18],
+    cloud: [2.6, 1.55, .78], shade: [.4, .4, .5], cover: .24, off: [9000, -4000], ground: [.2, .17, .12], hemi: [[.6, .62, .72], [.34, .27, .18]], sun: [2.9, 1.82, .9], dir: [.85, .3, -.44], haze: [1 / 6500, 1.2], mist: [.0006, 14, -6, 1600], amb: [.39, .41, .52], sign: 0xefe0c4, glow: 0, moon: 0, expo: .69
   },
   morning: {
     sky: [0xfff0bd, 0xfae2a6, 0xefd8a4, 0xd8d6b4, 0xb6d0c2, 0x93c5c8, 0x74b4c4, 0x59a0b9, 0x448ba9, 0x337697], gain: 1.12, at: [.86, .235, .47], disc: [.0125, 60], face: [1, .93, .74], halo: [.8, .64, .38],
-    cloud: [3.1, 2.75, 2.15], shade: [.8, .87, .94], cover: .2, ground: [.27, .24, .15], hemi: [[.68, .74, .78], [.42, .35, .22]], sun: [2.75, 2.28, 1.58], dir: [.74, .5, .42], haze: [1 / 4600, 1.25], mist: [.00036, 12, -4, 900], amb: [.54, .6, .64], sign: 0xefe9da, glow: 0, moon: 0, expo: .7
+    cloud: [3.1, 2.75, 2.15], shade: [.8, .87, .94], cover: .2, ground: [.27, .24, .15], hemi: [[.68, .74, .78], [.42, .35, .22]], sun: [2.75, 2.28, 1.58], dir: [.74, .5, .42], haze: [1 / 6000, 1.25], mist: [.00018, 12, -4, 900], amb: [.54, .6, .64], sign: 0xefe9da, glow: 0, moon: 0, expo: .62
   },
   evening: {
     sky: [0xffd07a, 0xfdb35f, 0xf6955a, 0xe87d5f, 0xd06d6c, 0xad667a, 0x866486, 0x64618a, 0x4b5b86, 0x374f7a], gain: 1, at: [-.955, .105, .28], disc: [.0145, 38], face: [1, .62, .26], halo: [1.6, .7, .24],
@@ -26,12 +26,13 @@ const Day = {
   name: 'morning', k: 1, now: null,
   flat(d) { const c = (h, g = 1) => rgbOf(h).map(v => Math.pow(v, 2.2) * g); return [...d.sky.flatMap(h => c(h, d.gain)), ...d.at, ...d.disc, ...d.face, ...d.halo, ...d.cloud, ...d.shade, d.cover, ...d.ground, ...d.hemi[0], ...d.hemi[1], ...d.sun, ...d.dir, ...d.haze, ...d.mist, ...d.amb, ...c(d.sign), d.glow, d.moon, d.expo]; },
   /* at once, or over so many seconds */
-  set(name, sec = 0) { if (!DAYS[name]) name = 'morning'; const same = this.name === name && this.k >= 1; this.name = name; this.to = this.flat(DAYS[name]); if (!sec || !this.now) { this.k = 1; this.apply(this.to); if (!same) Sky.fresh = true; } else { this.from = this.now.slice(); this.k = 0; this.rate = 1 / sec; } },
+  set(name, sec = 0) { if (!DAYS[name]) name = 'morning'; const same = this.name === name && this.k >= 1; this.name = name; this.to = this.flat(DAYS[name]); if (!sec || !this.now) { this.k = 1; Sky.off.set(...(DAYS[name].off || [5200, 900])); this.apply(this.to); if (!same) Sky.fresh = true; } else { this.from = this.now.slice(); this.k = 0; this.rate = 1 / sec; } },
   step(dt) { LAMPS.clock.value = (LAMPS.clock.value + dt) % 600; if (this.k >= 1) return; this.k = Math.min(1, this.k + dt * this.rate); const t = this.k * this.k * (3 - 2 * this.k); this.apply(this.to.map((v, i) => lerp(this.from[i], v, t))); Sky.dirty = true; if (this.k >= 1) Sky.turn(); },
   apply(a) {
     this.now = a; let i = 0; const n = () => a[i++], v3 = v => v.set(n(), n(), n()), S = Sky.U, W = World, light = (l, x, y, z) => { const m = Math.max(x, y, z, 1e-6); l.color.setRGB(x / m, y / m, z / m); l.intensity = m; };
     S.uC.value.forEach(v3); v3(AIR.at.value).normalize(); S.uDisc.value.set(n(), n(), 0); v3(S.uFace.value); v3(S.uHalo.value); v3(S.uCloudS.value); v3(S.uCloudA.value); Sky.cover = n(); v3(AIR.ground.value);
     W.hemi.color.setRGB(n(), n(), n()); W.hemi.groundColor.setRGB(n(), n(), n()); W.hemi.intensity = 1; const s = v3(AIR.sun.value); light(W.sun, s.x, s.y, s.z); v3(W.dir).normalize(); AIR.haze.value.set(n(), n(), 0, 0); Film.U.uMist.value.set(n(), n(), n(), n()); v3(AIR.amb.value); Signs.plain.color.setRGB(n(), n(), n());
+    if (this.k >= 1 || (this.casts = (this.casts || 0) + 1) % 5 === 0) City.cast(W.dir);
     { const q = AIR.amb.value, k = Math.min(1, (q.x + q.y + q.z) / 1.6); (W.wires || []).forEach(([m, c]) => m.color.copy(c).multiplyScalar(k)); } LAMPS.glow.value = n(); S.uMoon.value = n(); AIR.expo.value = n(); Glow.mesh.visible = LAMPS.glow.value > .01;
   },
   get dark() { return LAMPS.glow.value > .3; },
@@ -64,7 +65,7 @@ const Glow = {
   /* lamps on things that move are laid down afresh every frame: begin, add, end */
   begin() { this.i = 0; },
   add(x, y, z, r, c = 0xffe2a0) { if (this.i < this.moving) this.put(this.fixed.length + this.i++, x, y, z, r, c); },
-  end() { for (let i = this.i; i < this.moving; i++) this.at.array[(this.fixed.length + i) * 4 + 3] = 0; this.at.needsUpdate = this.tint.needsUpdate = true; },
+  end() { for (let i = this.i; i < this.moving; i++) this.at.array[(this.fixed.length + i) * 4 + 3] = 0; const o = this.fixed.length, n = this.moving; Object.assign(this.at.updateRange, { offset: o * 4, count: n * 4 }); Object.assign(this.tint.updateRange, { offset: o * 3, count: n * 3 }); this.at.needsUpdate = this.tint.needsUpdate = true; },
   /* both ends of a car: headlamps in front, two red ones behind */
   car(c, u = 1) { const b = CARLAMPS[c.v.k.shape], s = Math.sin(c.yaw), k = Math.cos(c.yaw), p = Math.tan(c.pitch || 0), at = (x, y, z, r, q) => this.add(c.x + s * z + k * x, c.y + y - p * z, c.z + k * z - s * x, r, q); [1, -1].forEach(e => { at(e * b[0], b[1], b[2], .62 * u); at(e * b[3], b[4], b[5], .3 * u, 0xff5a3a); }); }
 };

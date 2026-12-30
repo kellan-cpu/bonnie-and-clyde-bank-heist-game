@@ -27,28 +27,34 @@ const County = {
     const W = World.byId, H = W.hill, S = W.sectS, N = W.sect, run = (R, a, b) => { const q = [], n = Math.max(1, Math.round(Math.abs(b - a) / 20)); for (let i = 0; i <= n; i++) { const p = R.at(lerp(a, b, i / n)); q.push([p.x, p.z]); } return q; }, us = (a, b) => run(W.us6, a + 900, b + 900);
     const fork = H.near(1330, 550).s, corner = [[985, 1], [996.5, 8], [1000, 24]], turn = [[700, -15], [702.6, -4], [712, -.4]], west = -742, east = 2328, back = p => p.slice().reverse();
     const toHill = [...us(west, 962), ...corner], far = [...toHill, ...run(H, 44, fork - 16), ...run(S, 16, S.len - 24)], timber = [...toHill, ...run(H, 44, H.len - 40)], north = [...run(N, N.len - 24, 28), ...turn, ...us(736, east)];
-    this.ways = [us(west, east), us(east, west), far, back(far), timber, back(timber), north, back(north)].map(p => new Road('way', 'x', 4, p, { curve: 1 }));
-    this.list = [['truck', 0x7a5434], ['coupe', 0x3d6a52], ['modelA', 0x59606a], ['modelA', 0x8a7a55], ['coupe', 0x4a5a78], ['truck', 0x3f6076], ['modelA', 0x2f5f68]].map(([k, paint], i) => { const c = Cast.car('hw' + i, k, [i ? townLook(rng(70 + i)) : LOOKS.farmer], { paint, vmax: 19, acc: 5 }); return { c, d: new Driver(c, this.ways[0]), wait: 0, v: 13 + (i * 37 % 10) * .28 }; });
+    this.ways = [us(west, east), us(east, west), far, back(far), timber, back(timber), north, back(north), ...Streets.tours()].map(p => new Road('way', 'x', 4, p, { curve: 1 }));
+    for (let i = 0; i < 7; i++) this.make(i);
   },
+  /* seven for the county, and five more that keep to the city: those are built one by one as you drive up to it */
+  ALL: [['truck', 0x7a5434], ['coupe', 0x3d6a52], ['modelA', 0x59606a], ['modelA', 0x8a7a55], ['coupe', 0x4a5a78], ['truck', 0x3f6076], ['modelA', 0x2f5f68], ['modelA', 0xe0a52c], ['coupe', 0x6a2a2c], ['modelA', 0x23282a], ['truck', 0x8a7a55], ['coupe', 0x59606a]],
+  make(i) { const [k, paint] = this.ALL[i], c = Cast.car('hw' + i, k, [i ? townLook(rng(70 + i)) : LOOKS.farmer], { paint, vmax: 19, acc: 5 }); c.root.visible = false; this.list.push({ c, d: new Driver(c, this.ways[0]), wait: 0, v: 13 + (i * 37 % 10) * .28, town: i > 6 }); },
   reset(me) { if (!this.list.length) this.build(); this.list.forEach((t, i) => { t.c.root.visible = false; t.wait = i * .02; }); for (let k = 0; k < 30; k++) this.list.forEach(t => { if (!t.c.root.visible) this.send(t, me, 1); }); },
   hide() { this.list.forEach(t => { t.c.root.visible = false; }); },
   /* put a car on some road near the player, where nobody sees it arrive: far off in the haze, or behind the camera */
   send(t, me, first) {
-    const R = pick(Math.random, this.ways), n = R.near(me.x, me.z), s = n.s + (Math.random() < .5 ? -1 : 1) * (first ? 90 + Math.random() * 420 : 400 + Math.random() * 130); if (n.d > 300 || s < 30 || s > R.len - 60) return;
+    if (t.town && !City.has(me.x, me.z, 330)) return; const R = pick(Math.random, t.town ? this.ways.slice(8) : this.ways), n = R.near(me.x, me.z), s = n.s + (Math.random() < .5 ? -1 : 1) * (first ? 90 + Math.random() * 420 : 400 + Math.random() * 130); if (n.d > 300 || s < 30 || s > R.len - 60) return;
     const p = R.at(s, -2.2), cam = Rig.cam, dx = p.x - cam.position.x, dz = p.z - cam.position.z, D = Math.hypot(dx, dz), look = cam.getWorldDirection(_look);
-    if (!first && D < 420 && (D < 90 || (dx * look.x + dz * look.z) / D > -.25)) return; if (Math.hypot(p.x - me.x, p.z - me.z) < 80 || Math.abs(p.z - TRACK_Z) < 16 || this.list.some(o => o !== t && o.c.root.visible && Math.hypot(o.c.x - p.x, o.c.z - p.z) < 34)) return;
+    if (!first && D < 420 && (D < 90 || (dx * look.x + dz * look.z) / D > -.25) && !this.hid(p, cam.position, D)) return; if (Math.hypot(p.x - me.x, p.z - me.z) < 80 || Math.abs(p.z - TRACK_Z) < 16 || this.list.some(o => o !== t && o.c.root.visible && Math.hypot(o.c.x - p.x, o.c.z - p.z) < 34)) return;
     t.c.root.visible = true; t.c.place(p.x, p.z, p.yaw, 10); t.lamp = first ? 1 : 0; t.s = s; t.off = -2.2; Object.assign(t.d, { route: R, s, hint: p.i, off: -2.2, back: 0, stuck: 0 }); t.give = t.honk = 0; t.hit = 0;
   },
+  /* in the city: round the corner from the camera, with a block of houses between */
+  hid(p, q, D) { return D > 95 && Math.abs(p.x - q.x) > 38 && Math.abs(p.z - q.z) > 34 && World.cityD(p.x, p.z) > 0 && World.cityD(q.x, q.z) > 0; },
   /* is the freight at, or nearly at, the crossing ahead of this car? */
   barred(c, s, k) { const T = Chase.train, room = Math.abs(c.z - TRACK_Z); return T.root.visible && room > 5.4 && room < 22 && Math.sign(TRACK_Z - c.z) * k > .6 && T.x > c.x - 12 - T.v * 5 && T.tail < c.x + 8; },
   step(dt, me, horn, fn) {
+    if (this.list.length < this.ALL.length && City.has(me.x, me.z, 60) && (this.grow = (this.grow || 0) - dt) <= 0) { this.grow = .7; this.make(this.list.length); }
     for (const t of this.list) {
       const c = t.c; if (!c.root.visible) { if ((t.wait -= dt) <= 0) { t.wait = .4 + Math.random(); this.send(t, me); } continue; }
-      const D = Math.hypot(c.x - me.x, c.z - me.z), R = t.d.route, last = t.s > R.len - 40; if (D > 660 || (last && D > 330)) { c.root.visible = false; t.wait = 1 + Math.random() * 3; continue; }
-      const s = Math.sin(c.yaw), k = Math.cos(c.yaw), v = c.speed, inTown = World.inTown(c.x, c.z, 30); t.lamp = Math.min(1, (t.lamp || 0) + dt * .5); t.give -= dt; t.honk -= dt; t.hit -= dt;
-      let want = last ? 0 : inTown ? 8.4 : c.g.surf === 'slab' ? t.v : t.v * .78, side = -2.2;
+      const D = Math.hypot(c.x - me.x, c.z - me.z), R = t.d.route, last = t.s > R.len - 40; if (D > 660 || (last && D > 330) || (t.town && D > 300 && this.hid(c, Rig.cam.position, D))) { c.root.visible = false; t.wait = 1 + Math.random() * 3; continue; }
+      const s = Math.sin(c.yaw), k = Math.cos(c.yaw), v = c.speed, city = World.cityD(c.x, c.z) > -14, inTown = city || World.inTown(c.x, c.z, 30); t.lamp = Math.min(1, (t.lamp || 0) + dt * .5); t.give -= dt; t.honk -= dt; t.hit -= dt;
+      let want = last ? 0 : inTown ? 8.4 : c.g.surf === 'slab' ? t.v : t.v * .78, side = -2.2; t.d.close = city ? 4.4 : 7; if (city) want = Math.min(want, 9 - 3.4 * Math.min(1, Math.abs(wrapA(R.at(t.s + 13).yaw - R.at(t.s + 2).yaw)))); /* slowly round the corners */
       const see = o => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * s + dz * k; if (f < 2 || f > 13 + v * 1.3) return; if (Math.abs(dx * k - dz * s) < 2.4) want = Math.min(want, Math.max(0, (f - 7.5) * .75)); };
-      see(me); this.list.forEach(o => { if (o !== t && o.c.root.visible) see(o.c); }); if (inTown) Traffic.list.forEach(o => see(o.c)); if (Law.state !== 'off') see(Law.car);
+      see(me); this.list.forEach(o => { if (o !== t && o.c.root.visible) see(o.c); }); if (inTown && !city) Traffic.list.forEach(o => see(o.c)); if (Law.state !== 'off') see(Law.car);
       if (this.barred(c, s, k)) want = 0;
       /* head on, or told to by a horn: over to the shoulder */
       const dx = me.x - c.x, dz = me.z - c.z, f = dx * s + dz * k, l = Math.abs(dx * k - dz * s), facing = Math.cos(me.yaw - c.yaw); if (facing < -.4 && f > 0 && f < 66 && l < 2.8 && me.speed > 4) { t.give = Math.max(t.give, 1.5); if (t.honk <= 0) { t.honk = 5; Sound.horn(.5); } }
@@ -99,7 +105,7 @@ const Law = {
     const f = Math.cos(wrapA(Math.atan2(me.x - k.x, me.z - k.z) - k.yaw)); let x, z;
     if (d < 20 && f > .3) { const o = this.side * 2.1, a = clamp(d / 30, .1, .45); x = me.x + me.vx * a + Math.cos(me.yaw) * o; z = me.z + me.vz * a - Math.sin(me.yaw) * o; }
     else { const q = Trail.at(this.s + 7 + v * .5, this.p); x = q.x; z = q.z; const a = Trail.at(this.s + 6 + v * .45, this.p).yaw, b = Trail.at(this.s + 22 + v * 1.1, this.p).yaw; want = Math.min(want, clamp(42 - Math.abs(wrapA(b - a)) * 27, 11, 60)); }
-    { const j = JUMPS[2]; if (Math.abs(k.x - j.x) < 5 && k.z > j.z - 78 && k.z < j.z + j.l && me.z > j.z) want = Math.min(want, 14.5); } /* the one jump he loses his nerve on */
+    { const j = JUMPS[2]; if (Math.abs(k.x - j.x) < 5 && k.z > j.z - 78 && k.z < j.z + j.l && me.z > j.z) want = Math.min(want, 14.5); } /* the one jump he loses his nerve on */ if (Math.hypot(k.x - ISLE.x, k.z - ISLE.z) < ISLE.r + 16) want = Math.min(want, 12); /* the sharp turn onto the bridge, with the lake all around it */
     const err = wrapA(Math.atan2(x - k.x, z - k.z) - k.yaw), side = k.z < TRACK_Z ? 1 : -1; c.steer = clamp(err * 2.7 - k.yr * .12, -1, 1); if (Math.abs(err) > .9) want = Math.min(want, 9);
     /* boxcars across his road */
     const shut = T.root.visible && !k.air && T.x > k.x - 9 - T.v * 3 && T.tail < k.x + 7 && Math.abs(k.z - TRACK_Z) < 34 && (me.z - TRACK_Z) * side > 2; if (shut) { want = 0; const room = Math.abs(TRACK_Z - k.z) - 4.8, vz = k.vz * side; if (vz > 1) { const a = vz * vz / (2 * Math.max(.4, room)); if (a > 8) { const q = Math.exp(-Math.min(60, a) / vz * dt); k.vx *= q; k.vz *= q; } } if ((this.held += dt) > 1.6) return this.lose('train'); }
@@ -143,7 +149,7 @@ const Roam = {
     /* where the county ends */
     const horse = (x, z, ry) => { b.at(x, at(x, z), z, ry); [-1.3, 1.3].forEach(q => { b.bar(q, 0, .35, q, 1.05, 0, .05, 0x6a4c2e); b.bar(q, 0, -.35, q, 1.05, 0, .05, 0x6a4c2e); }); for (let i = 0; i < 6; i++) b.box(-1.5 + i * .6, .86, 0, .6, .24, .08, i % 2 ? PAL.barn : PAL.white); b.end(); };
     const end = (R, s, dir) => { const p = R.at(s), a = p.yaw + (dir > 0 ? 0 : Math.PI), n = R.half > 4 ? 3 : 2; for (let i = 0; i < n; i++) { const q = R.at(s, (i - (n - 1) / 2) * 3.4); horse(q.x, q.z, a); } shut(World.wall(p.x, p.z, R.half * 2 + 2, .6, a, 'rail')).tall = 1.2; const q = R.at(s + dir * .5, (R.half + 1.7) * -dir); board(closed, q.x, q.z, a + Math.PI, 2.7, .63, 1.25); };
-    const R = World.byId; end(R.us6, 135, -1); end(R.us6, 3255, 1); end(R.sect, R.sect.len - 8, 1); end(R.sectS, R.sectS.len - 8, 1);
+    const R = World.byId; end(R.us6, 135, -1); end(R.us6, 3255, 1); end(R.sectS, R.sectS.len - 8, 1);
     this.props = new THREE.Group(); this.props.add(b.mesh(), sg.mesh(), this.path); Game.world.add(this.props); this.furnish(false);
   },
   furnish(on) { this.props.visible = on; this.gates.forEach(g => { g.off = !on; }); World.extra = on ? this.land : null; },
@@ -181,7 +187,7 @@ const Roam = {
     if (Album.count() === 0) { UI.say('Clyde', 'Full tank. Where to?'); UI.say('Bonnie', 'Anywhere with a good view. I brought the camera.'); } else UI.say('Bonnie', pick(Math.random, ['Where to this time?', 'Left or right?', 'I brought more film.']));
   },
   leave() {
-    this.furnish(false); this.watch(null); this.from = null; Rig.cam.clearViewOffset(); Game.lifted = -1; Day.set('morning'); Day.beams([]); Glow.begin(); Glow.end(); County.hide(); Law.hide(); Traffic.hide(); Chase.idle(); World.restorePosts(); Markers.clear(); Sound.drive(null, false); Sound.train(999, 10, false);
+    this.furnish(false); this.watch(null); this.from = null; Rig.cam.clearViewOffset(); Game.lifted = -1; Day.set('morning'); Day.beams([]); Glow.begin(); Glow.end(); County.hide(); Law.hide(); Traffic.hide(); Chase.idle(); World.restorePosts(); Markers.clear(); Sound.drive(null, false); Sound.train(999, 10, false); Sound.city(0);
   },
   once(k, fn) { if (!this.said[k]) { this.said[k] = 1; fn(); } },
   tune() { Sound.music(Law.state === 'chase' ? 'chase' : this.hour === 'night' ? 'title' : 'ride'); },
@@ -194,7 +200,7 @@ const Roam = {
     if (Input.hit('horn')) { Sound.horn(); this.horned = .6; } if (Input.hit('reset')) this.road();
     const near = Math.hypot(Math.max(-236 - car.x, car.x - 236, 0), Math.max(-304 - car.z, car.z - 92, 0)) < 400;
     if (near) { Street.step(dt, car, () => { if (this.cool <= 0) { this.cool = 2.5; UI.now('Somebody', pick(Math.random, ['Hey! Watch the road!', 'Slow down!', 'Use the brake, mister!'])); } Law.hear(car); }); Traffic.step(dt, car, (how, q, rv) => { if (how === 'hit') this.knock(q, rv); }); this.man.pose('hips', dt, 0); this.agent.pose('stand', dt, 0); }
-    County.step(dt, car, this.horned > 0, (q, rv) => this.knock(q, rv)); this.rail(dt); Law.step(dt, car); this.flight(dt); this.edges(dt); this.places(); if (Game.state === 'print') return;
+    County.step(dt, car, this.horned > 0, (q, rv) => this.knock(q, rv)); this.rail(dt); Law.step(dt, car); Streets.step(dt, car); Sound.city(smooth(-70, 60, World.cityD(car.x, car.z))); this.flight(dt); this.edges(dt); this.places(); if (Game.state === 'print') return;
     car.dust(dt, Puff); this.lights(); this.hud(dt); this.nature(dt); this.view(dt); Sound.drive(car);
   },
 
@@ -209,14 +215,22 @@ const Roam = {
   splash(c, n, W = CREEK_Y) { Motes.splash(c, W, n * 9); for (let i = 0; i < n; i++) Puff.emit(c.x + (Math.random() - .5) * 3, W + .1, c.z + (Math.random() - .5) * 3, c.vx * .2 + (Math.random() - .5) * 7, 3 + Math.random() * 5, c.vz * .2 + (Math.random() - .5) * 7, .25 + Math.random() * .4, .8, i % 3 ? 0xd9ece6 : 0x9cc7c0); Sound.splash(); },
   /* back on the nearest road, facing the way you were, clear of everybody */
   road(say) {
-    const car = this.car, n = World.nearest(car.x, car.z); if (n.r === World.byId.divs) n.s = Math.min(n.s, 46); /* short of the ramp */ const q = n.r.at(n.s), on = Math.cos(q.yaw - car.yaw) > 0, all = [...Traffic.list.map(t => t.c), ...County.list.filter(t => t.c.root.visible).map(t => t.c), Law.car];
+    const car = this.car; if (City.has(car.x, car.z, 60)) { let p; const busy = [...County.list, Law].map(t => t.c.root ? t.c : t.car).filter(c => c.root.visible); for (const d of [0, 8, 16, 24, 33, 42, -8, -16, 0]) { p = City.lane(car.x, car.z, car.yaw, d); if (!World.blocked(p.x, p.z, 1.3) && !busy.some(c => Math.hypot(c.x - p.x, c.z - p.z) < 9)) break; } car.place(p.x, p.z, p.yaw, 0); this.wet = this.over = 0; this.fly = null; this.watch(null); this.speak(); Rig.snap(car); if (say) UI.flash(say[0], say[1]); return; }
+    const n = World.nearest(car.x, car.z); if (n.r === World.byId.divs) n.s = Math.min(n.s, 46); /* short of the ramp */ const q = n.r.at(n.s), on = Math.cos(q.yaw - car.yaw) > 0, all = [...Traffic.list.map(t => t.c), ...County.list.filter(t => t.c.root.visible).map(t => t.c), Law.car];
     const p = World.berth(n.r, n.s, (on ? -1 : 1) * Math.min(2.2, n.r.half * .5), p => Math.abs(p.z - TRACK_Z) > 6 && p.x > -755 && p.x < 2345 && !all.some(c => Math.hypot(c.x - p.x, c.z - p.z) < 9));
     car.place(clamp(p.x, -755, 2345), p.z, on ? p.yaw : p.yaw + Math.PI, 0); this.wet = this.over = 0; this.side = car.z < TRACK_Z ? -1 : 1; this.fly = null; this.watch(null); this.speak(); Rig.snap(car); if (say) UI.flash(say[0], say[1]);
   },
   /* the ends of the map, the creek and the lake. The edge of the lake can be waded, slowly and with a good deal of spray */
+  /* a car in the water, in any part of the game: it throws up spray while it can wade, and out of its depth it stops. True once it is time to fish it out */
+  sunk(c, dt) {
+    const W = World.water(c.x, c.z), deep = c.air ? 0 : W - c.h;
+    if (deep > (c.z < 0 ? .95 : .5)) { if (!this.wet) { this.splash(c, 34, W); Rig.shake = .7; } this.wet += dt; const k = Math.exp(-2.4 * dt); c.vx *= k; c.vz *= k; return this.wet > 1.5; }
+    this.wet = 0; if (deep > .1 && c.speed > 2) { const k = Math.exp(-(.35 + deep * 1.5) * dt); c.vx *= k; c.vz *= k; this.wade = (this.wade || 0) + dt * c.speed * .9; while (this.wade > 1) { this.wade--; Motes.splash(c, W, 5); } } return false;
+  },
   edges(dt) {
-    const c = this.car, lake = c.z < 0, W = World.water(c.x, c.z), deep = c.air ? 0 : W - c.h; if (deep > (lake ? .95 : .5)) { if (!this.wet) { this.splash(c, 34, W); Rig.shake = .7; } this.wet += dt; const k = Math.exp(-2.4 * dt); c.vx *= k; c.vz *= k; if (this.wet > 1.5) { const again = Math.abs(c.x - JUMPS[2].x) < 45; this.road(['Fished out', `The ${lake ? 'lake' : 'creek'} is deeper than it looks`]); if (again) { c.place(1064, 788, 0, 0); Rig.snap(c); } /* beside the ramp: back up the old road, facing it, for another try */ this.once('wet', () => UI.say('Clyde', 'She\'ll dry.')); } } else { this.wet = 0; if (deep > .1 && c.speed > 2) { const k = Math.exp(-(.35 + deep * 1.5) * dt); c.vx *= k; c.vz *= k; this.wade = (this.wade || 0) + dt * c.speed * .9; while (this.wade > 1) { this.wade--; Motes.splash(c, W, 5); } } }
-    if ((this.tick += dt) < .3) return; this.tick = 0; const n = World.nearest(c.x, c.z), q = n.r.at(n.s), d = Math.hypot(c.x - q.x, c.z - q.z), out = Math.max(d - 330, (-790 - c.x) * 1.6, (c.x - 2385) * 1.6);
+    const c = this.car; if (this.sunk(c, dt)) { const again = c.z > 0 && Math.abs(c.x - JUMPS[2].x) < 45; this.road(['Fished out', `The ${c.z < 0 ? 'lake' : 'creek'} is deeper than it looks`]); if (again) { c.place(1064, 788, 0, 0); Rig.snap(c); } /* beside the ramp: back up the old road, facing it, for another try */ this.once('wet', () => UI.say('Clyde', 'She\'ll dry.')); }
+    if ((this.tick += dt) < .3) return; this.tick = 0; if (City.has(c.x, c.z, 2)) { const far = City.along(c.x, c.z)[0]; if (World.cityD(c.x, c.z) > 25) this.once('city', () => { UI.say('Clyde', 'All those windows.'); UI.say('Bonnie', 'And nobody behind them knows who we are.'); }); else if (far > .16 && far < .6) this.once('bridge', () => { UI.say('Bonnie', 'Would you look at that.'); UI.say('Clyde', 'I am looking at the road.'); }); return; }
+    const n = World.nearest(c.x, c.z), q = n.r.at(n.s), d = Math.hypot(c.x - q.x, c.z - q.z), out = Math.max(d - 330, (-790 - c.x) * 1.6, (c.x - 2385) * 1.6);
     if (out > 0) { this.once('corn' + (this.t / 25 | 0), () => UI.now('Clyde', 'Nothing out there but corn.')); if (out > 100) this.road(['That\'s the county line', 'Back to the road']); }
   },
 
@@ -271,7 +285,7 @@ const Roam = {
     Glow.car(me); near.forEach(q => Glow.car(q[1], q[2])); const B = [beam(me, 1), ...near.slice(0, 2).filter(q => q[0] < 110).map(q => beam(q[1], q[2] * .9))];
     if (T.root.visible) { Glow.add(T.x - .9, TRACK_Y + 3.35, TRACK_Z, 1.5); if (Math.abs(T.x - p.x) < 260) B.push({ x: T.x - 1.4, y: TRACK_Y, z: TRACK_Z, yaw: Math.PI / 2, pitch: .05, h: 3.3, reach: 90, on: 1 }); } Glow.end(); Day.beams(B);
   },
-  nature(dt) { if ((this.call -= dt) > 0) return; const n = this.hour === 'night'; this.call = (n ? 1.6 : 5) + Math.random() * (n ? 2.4 : 7); if (this.car.speed > 17) return; if (!n) Sound.bird(); else if (Math.random() < .1 && Math.abs(this.car.x) > 300) Sound.owl(); else Sound.cricket(); },
+  nature(dt) { if ((this.call -= dt) > 0) return; const n = this.hour === 'night'; if (World.cityD(this.car.x, this.car.z) > -20) { this.call = (n ? 5 : 2.2) + Math.random() * (n ? 9 : 5); if (Math.random() < .72) Sound.horn(.04 + Math.random() * .1); else Sound.bell(n ? 520 : 690, .03); return; } this.call = (n ? 1.6 : 5) + Math.random() * (n ? 2.4 : 7); if (this.car.speed > 17) return; if (!n) Sound.bird(); else if (Math.random() < .1 && Math.abs(this.car.x) > 300) Sound.owl(); else Sound.cricket(); },
 
   /* ================= readouts ================= */
   far(d) { const y = d * 1.0936; return y < 400 ? `${Math.max(10, Math.round(y / 10) * 10)} yards` : `${(d / 1609).toFixed(1)} miles`; },

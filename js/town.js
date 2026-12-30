@@ -136,6 +136,7 @@ const Town = {
     Traffic.step(dt, car, (k, o, rv) => { if (k === 'hit') { if (rv > .7) { Sound.hit(rv / 12); Rig.shake = .4; this.add(5 + rv * 1.6, 'hit', 'Henry', "You've hit a fella."); } } else if (!onStop) this.add(3, 'block', 'Bonnie', "You're blocking the road."); }, this.job && !car.root.visible ? Cast.people.henry : null);
     Street.step(dt, car, () => { if (car.speed > 3.5) this.add(10, 'people', 'Bonnie', 'Clyde! Watch the people!'); });
     if (Input.hit('horn')) { Sound.horn(); this.add(4, 'horn', 'Bonnie', "Why don't you wave a flag?"); }
+    if (Roam.sunk(car, dt)) Input.hits.reset = 1;
     if (Input.hit('reset') && !this.job) { /* back in his own lane, facing the nearest thing still to do */
       const n = World.nearest(car.x, car.z), q = n.r.at(n.s), far = s => Math.hypot(s.x - q.x, s.z - q.z), to = this.stops.filter(s => !s.done).sort((a, b) => far(a) - far(b))[0], k = to ? (to.x - q.x) * q.dx + (to.z - q.z) * q.dz : 0, on = Math.abs(k) > 12 ? k > 0 : Math.cos(q.yaw - car.yaw) > 0;
       const p = World.berth(n.r, n.s, (on ? -1 : 1) * Math.min(2.2, n.r.half * .5), p => !Traffic.list.some(t => Math.hypot(t.c.x - p.x, t.c.z - p.z) < 9)); car.place(p.x, p.z, on ? p.yaw : p.yaw + Math.PI, 0); Rig.snap(car);

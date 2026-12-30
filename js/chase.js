@@ -229,6 +229,7 @@ const Chase = {
     const s = this.s;
     if (Input.hit('nails')) this.dropNails();
     if (Input.hit('horn')) { Sound.horn(); this.horned = .6; }
+    if (Roam.sunk(car, dt)) Input.hits.reset = 1;
     if (Input.hit('reset')) { /* back in her own lane, clear of the other cars and on the same side of the rails */
       const near = (o, p, m) => Math.hypot(o.x - p.x, o.z - p.z) < m;
       const p = World.berth(R, s, 0, p => Math.abs(p.z - TRACK_Z) > 6 && p.z < TRACK_Z === car.z < TRACK_Z && !Others.list.some(t => t.c.root.visible && near(t.c, p, 10)) && !this.pack.some(h => h.state === 'chase' && near(h.car, p, 7))); car.place(p.x, p.z, p.yaw, 3); Rig.snap(car); this.hurt(5);

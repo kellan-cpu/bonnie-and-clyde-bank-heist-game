@@ -1,0 +1,24 @@
+/* Draws places all over the game at each picture level: every shader has to build, the graphics card may not complain, and no picture may come out blank, black or white. usage: node tests/pictures.js level [level ...] */
+const { game } = require('./lib/game'), levels = process.argv.slice(2).map(Number); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
+const PLACES = () => {
+  const run = n => { for (let i = 0; i < n; i++) Game.tick(1 / 60); }, free = (hour, x, z, yaw, v = 6) => { Game.garage(); Roam.clock(hour); Game.drive(); Day.set(hour); Roam.car.place(x, z, yaw, v); Rig.snap(Roam.car); Roam.from = null; run(12); }, onHill = s => { const p = World.byId.hill.at(s, 2); return [p.x, p.z, p.yaw]; };
+  window.PLACES = {
+    'the title': () => { Game.title(); run(8); }, 'the garage': () => { Game.garage(); run(8); }, 'the road into town': () => { Game.fresh(1); Game.begin(); run(20); }, 'Division Street': () => { Game.fresh(1); Game.begin(); Town.car.place(2.7, -92, Math.PI, 6); Rig.snap(Town.car); run(12); }, 'the bank': () => { Game.fresh(2); Game.begin(); run(90); }, 'the race with the freight': () => { Game.fresh(3); Game.begin(); Chase.car.place(420, 2.2, Math.PI / 2, 26); Rig.snap(Chase.car); run(20); },
+    'the hills by day': () => free('morning', ...onHill(480), 12), 'the timber in the evening': () => free('evening', ...onHill(World.byId.hill.stop - 60)), 'a country road at night': () => free('night', 420, 2.2, Math.PI / 2, 14), 'the lake by day': () => free('morning', 701.6, -480, Math.PI, 14), 'the lake in the evening': () => free('evening', 712, -640, 1.4, 0), 'the bridge at night': () => free('night', 980, -690, 1.7785, 14),
+    'the city by day': () => free('morning', 1440, -754.5, Math.PI / 2, 8), 'the city in the evening': () => free('evening', 1509.5, -880, Math.PI, 8), 'the city at night': () => free('night', 1440, -754.5, Math.PI / 2, 8)
+  };
+  /* a small copy of the picture: how bright it is, how much it varies, and how much of it is burnt out or dead black */
+  window.look = () => { World.tick = 0; Game.tick(1 / 60); Game.draw(); Game.draw(); const c = window.small || (window.small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 })), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(Game.gl.domElement, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data, L = []; for (let i = 0; i < d.length; i += 4) L.push(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11); const m = L.reduce((a, b) => a + b) / L.length; return { mean: Math.round(m), spread: Math.round(Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length)), white: +(L.filter(v => v > 251).length / L.length).toFixed(2), black: +(L.filter(v => v < 3).length / L.length).toFixed(2) }; };
+  window.health = () => { const gl = Game.gl, g = gl.getContext(), P = gl.info.programs, out = P.filter(q => !g.getProgramParameter(q.program, g.LINK_STATUS)).map(q => [q.name, g.getProgramInfoLog(q.program), ...g.getAttachedShaders(q.program).map(s => (g.getShaderParameter(s, g.COMPILE_STATUS) ? '' : g.getShaderInfoLog(s)))].join(' ').slice(0, 400)); return { programs: P.length, broken: out, error: g.getError() }; };
+};
+(async () => {
+  const { b, p } = await game(640, 360); await p.evaluate(PLACES); const names = await p.evaluate(() => Object.keys(window.PLACES));
+  for (const l of levels) {
+    await p.evaluate(l => { Quality.best = 3; Quality.set(l); }, l); const seen = {};
+    for (const n of names) { const r = await p.evaluate(n => { window.PLACES[n](); return window.look(); }, n), good = r.mean > (/night/.test(n) ? 5 : 40) && r.mean < 225 && r.spread > 9 && r.white < .3 && r.black < .5; seen[n] = r; if (!good) ok(`level ${l}: ${n}`, false, JSON.stringify(r)); }
+    const h = await p.evaluate(() => window.health()); ok(`level ${l}: ${names.length} places drawn`, Object.keys(seen).length === names.length, names.map(n => `${seen[n].mean}/${seen[n].spread}`).join(' ')); ok(`level ${l}: every shader builds and the card is content`, h.programs > 20 && !h.broken.length && !h.error, JSON.stringify(h));
+  }
+  /* a picture for the album, and the press photo, are drawn apart from the screen */
+  const r = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 240; c.height = 160; return ['morning', 'night'].map(h => { Album.develop(SPOTS[0], ['ford', h], c); const d = c.getContext('2d').getImageData(0, 0, 240, 160).data; let m = 0; for (let i = 0; i < d.length; i += 4) m += d[i + 1]; return Math.round(m / d.length * 4); }); }); ok('an album picture develops by day and by night', r[0] > 40 && r[1] > 8, r.join(' '));
+  console.log('errors', JSON.stringify(p.errs)); await b.close(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('FAILED', e.message.slice(0, 1200)); process.exit(1); });

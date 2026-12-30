@@ -33,7 +33,7 @@ const Sound = {
     const chug = this.buffer(.5, (i, sr, n) => { const t = i / sr, p = 8, u = (t * 2 * p) % 1, k = Math.floor(t * 2 * p), a = [1, .8, .94, .62, 1, .74, .9, .8][k % 8]; const e = Math.exp(-u * 5.2); y = y * .82 + (Math.random() * 2 - 1) * .18; return a * e * (Math.sin(u * 7.2) * .9 + y * 1.6); });
     this.loops.eng = this.loop(chug, 'lowpass', 500, 1.1); this.loops.road = this.loop(this.white, 'bandpass', 800, .5); this.loops.skid = this.loop(this.white, 'bandpass', 1500, 5); this.loops.wind = this.loop(this.white, 'lowpass', 420, .3);
     const chuff = this.buffer(1, (i, sr) => { const u = (i / sr * 4) % 1, k = Math.floor(i / sr * 4); return (Math.random() * 2 - 1) * Math.exp(-u * 6) * (u < .04 ? u / .04 : 1) * [1, .7, .85, .7][k]; });
-    this.loops.train = this.loop(chuff, 'bandpass', 620, .5); this.loops.rumble = this.loop(this.white, 'lowpass', 130, .7);
+    this.loops.train = this.loop(chuff, 'bandpass', 620, .5); this.loops.rumble = this.loop(this.white, 'lowpass', 130, .7); this.loops.city = this.loop(this.white, 'lowpass', 260, .4);
   },
   set(l, v, tc = .07) { if (this.ctx) l.g.gain.setTargetAtTime(v, this.ctx.currentTime, tc); },
   drive(car, on = true) {
@@ -46,6 +46,9 @@ const Sound = {
     this.set(L.skid, car.air ? 0 : clamp((Math.abs(car.vl) - 1.8) / 7, 0, 1) * (rough > .5 ? .1 : .3)); this.set(L.wind, clamp((v - 9) / 26, 0, 1) * .16);
   },
   train(dist, v, on = true) { if (!this.ctx) return; const k = on ? clamp(1 - dist / 340, 0, 1) : 0; this.loops.train.s.playbackRate.setTargetAtTime(clamp(v / 13, .3, 2.4), this.ctx.currentTime, .3); this.set(this.loops.train, k * k * .75, .15); this.set(this.loops.rumble, k * k * .9, .15); },
+
+  /* a whole city at a distance: motors, wheels, voices */
+  city(k) { if (this.ctx) this.set(this.loops.city, k * .085, .6); },
 
   /* ---------- one-shots ---------- */
   tone(f, dur, o = {}) {

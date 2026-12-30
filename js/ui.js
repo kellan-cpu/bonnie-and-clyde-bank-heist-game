@@ -139,18 +139,24 @@ const UI = {
   roadPaths() {
     if (!this.paths) this.paths = World.roads.map(r => { const p = new Path2D(); for (let i = 0; i < r.n; i++) i ? p.lineTo(r.X[i], r.Z[i]) : p.moveTo(r.X[i], r.Z[i]); return { p, r }; });
     if (!this.creek) { const w = World.creek, p = this.creek = new Path2D(); for (let i = 0; i < w.n; i++) i ? p.lineTo(w.X[i], w.Z[i]) : p.moveTo(w.X[i], w.Z[i]); }
+    if (!this.lake) { /* the shore, felt out from the middle of the lake */ const p = this.lake = new Path2D(), n = 150; for (let i = 0; i < n; i++) { const s = Math.sin(i / n * TAU), c = Math.cos(i / n * TAU); let a = 0, b = 1500; for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (World.lakeD(300 + s * m, -900 + c * m, true) > 0) a = m; else b = m; } p.lineTo(300 + s * a, -900 + c * a); } p.closePath(); const q = this.blocks = new Path2D(); City.blocks.forEach(([x, z]) => q.rect(x - 46, z - 35, 92, 70)); }
+  },
+  /* the lake, the bridge and the city, under everything else on both maps. w: how wide to draw the bridge */
+  beyond(g, w) {
+    const C = CITY; g.fillStyle = '#7fb3ad'; g.fill(this.lake); g.fillStyle = '#c9a873'; g.beginPath(); g.arc(ISLE.x, ISLE.z, ISLE.r, 0, TAU); g.fill(); g.fillStyle = '#f1e2b6'; g.fillRect(C.x0, C.z0, C.x1 - C.x0, C.z1 - C.z0); g.fillStyle = '#a3957c'; g.fill(this.blocks); g.fillStyle = '#7f9f55'; g.fillRect(C.park[0] - 46, C.park[1] - 35, 92, 70);
+    const [a, b] = City.A, [c, d] = City.B; g.lineCap = 'butt'; g.beginPath(); g.moveTo(ISLE.x, ISLE.z); g.lineTo(a, b); g.lineTo(c, d); g.strokeStyle = '#b4472e'; g.lineWidth = w * 1.5; g.stroke(); g.strokeStyle = '#f1e2b6'; g.lineWidth = w * .8; g.stroke(); g.lineCap = 'round';
   },
   /* the whole county on one sheet, north at the top, for the pause menu */
   county(c) {
-    this.roadPaths(); const d = Math.min(2, devicePixelRatio || 1), W = c.clientWidth || 420, x0 = -960, x1 = 2460, z0 = -700, z1 = 2190, k = W / (x1 - x0), H = Math.round(k * (z1 - z0)); c.width = W * d; c.height = H * d; c.style.height = H + 'px'; const g = c.getContext('2d'), X = x => (x - x0) * k, Z = z => (z - z0) * k, me = Roam.car, T = Chase.train;
-    g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#5f7f45'; g.fillRect(0, 0, W, H); g.save(); g.scale(k, k); g.translate(-x0, -z0); g.lineJoin = g.lineCap = 'round'; g.fillStyle = '#b9ab7d'; g.fillRect(-236, -304, 472, 396);
+    this.roadPaths(); const d = Math.min(2, devicePixelRatio || 1), W = c.clientWidth || 420, x0 = -960, x1 = 2460, z0 = -1660, z1 = 2170, k = W / (x1 - x0), H = Math.round(k * (z1 - z0)); c.width = W * d; c.height = H * d; c.style.height = H + 'px'; const g = c.getContext('2d'), X = x => (x - x0) * k, Z = z => (z - z0) * k, me = Roam.car, T = Chase.train;
+    g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#5f7f45'; g.fillRect(0, 0, W, H); g.save(); g.scale(k, k); g.translate(-x0, -z0); g.lineJoin = g.lineCap = 'round'; this.beyond(g, 4 / k); g.fillStyle = '#b9ab7d'; g.fillRect(-236, -304, 472, 396);
     g.strokeStyle = '#7fb3ad'; g.lineWidth = 3 / k; g.stroke(this.creek); g.strokeStyle = '#17302f'; g.lineWidth = 1.4 / k; g.setLineDash([5 / k, 3 / k]); g.beginPath(); g.moveTo(-960, TRACK_Z); g.lineTo(2460, TRACK_Z); g.stroke(); g.setLineDash([]);
     this.paths.forEach(({ p, r }) => { g.strokeStyle = r.type === 'dirt' ? '#d9bd85' : '#f6ecc4'; g.lineWidth = (r.type === 'slab' ? 3.4 : r.half > 3.5 ? 2.5 : 1.8) / k; g.stroke(p); }); if (T.root.visible) { g.strokeStyle = '#17302f'; g.lineCap = 'butt'; g.lineWidth = 5 / k; g.beginPath(); g.moveTo(T.tail, TRACK_Z); g.lineTo(T.x, TRACK_Z); g.stroke(); } g.restore();
     g.lineJoin = 'round'; g.lineWidth = 1.8; g.strokeStyle = '#17302f'; const star = (x, y, r) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - Math.PI / 2, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); };
     JUMPS.forEach(j => { star(X(j.x), Z(j.z), 7.5); g.fillStyle = '#f6f0dc'; g.stroke(); g.fill(); });
     SPOTS.forEach(s => { g.beginPath(); g.arc(X(s.at[0]), Z(s.at[1]), 4.6, 0, TAU); g.fillStyle = Game.album[s.id] ? '#8fae8b' : '#f4d98b'; g.stroke(); g.fill(); });
     g.save(); g.translate(X(clamp(me.x, x0 + 40, x1 - 40)), Z(clamp(me.z, z0 + 40, z1 - 40))); g.rotate(Math.PI - me.yaw); g.beginPath(); g.moveTo(0, -11); g.lineTo(7.5, 8.5); g.lineTo(0, 4.2); g.lineTo(-7.5, 8.5); g.closePath(); g.fillStyle = '#b4371f'; g.strokeStyle = '#f6f0dc'; g.lineWidth = 2; g.stroke(); g.fill(); g.restore();
-    g.font = `700 ${Math.max(14, W * .036)}px Jost, sans-serif`; g.textAlign = 'center'; g.fillStyle = '#f6f0dc'; g.strokeStyle = '#17302f'; g.lineWidth = 4; [['Stuart', 0, -350], ['Rock Island R.R.', 1640, 150], ['US 6', 1640, -60]].forEach(([t, x, z]) => { g.strokeText(t, X(x), Z(z)); g.fillText(t, X(x), Z(z)); });
+    g.font = `700 ${Math.max(14, W * .036)}px Jost, sans-serif`; g.textAlign = 'center'; g.fillStyle = '#f6f0dc'; g.strokeStyle = '#17302f'; g.lineWidth = 4; [['Stuart', 0, 180], ['Rock Island R.R.', 1640, 150], ['US 6', 1640, -60], ['The lake', 200, -900], ['The city', 1772, -1080]].forEach(([t, x, z]) => { g.strokeText(t, X(x), Z(z)); g.fillText(t, X(x), Z(z)); });
   },
 
   /* heading-up map with the road ahead */
@@ -158,7 +164,7 @@ const UI = {
     const c = this.mapCv, g = c.getContext('2d'), S = c.width, R = S / 2, k = S / (o.span || 300); this.roadPaths();
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S); g.save(); g.beginPath(); g.arc(R, R, R - 1, 0, TAU); g.clip(); g.fillStyle = '#5f7f45'; g.fillRect(0, 0, S, S);
     g.translate(R, S * .64); g.scale(k, k); g.rotate(o.yaw - Math.PI); g.translate(-o.x, -o.z); g.lineJoin = g.lineCap = 'round';
-    g.strokeStyle = '#7fb3ad'; g.lineWidth = 12; g.stroke(this.creek);
+    g.strokeStyle = '#7fb3ad'; g.lineWidth = 12; g.stroke(this.creek); if (o.z < -20) this.beyond(g, 13);
     g.strokeStyle = '#17302f'; g.lineWidth = Math.max(2.2, 1.6 / k); g.setLineDash([5, 4]); g.beginPath(); g.moveTo(-900, TRACK_Z); g.lineTo(2500, TRACK_Z); g.stroke(); g.setLineDash([]);
     this.paths.forEach(({ p, r }) => { g.strokeStyle = r.type === 'dirt' ? '#c9a873' : '#f1e2b6'; g.lineWidth = Math.max(r.half * 1.7, 3.2 / k); g.stroke(p); });
     if (o.train) { g.strokeStyle = '#17302f'; g.lineWidth = Math.max(4.4, 4.5 / k); g.lineCap = 'butt'; g.beginPath(); g.moveTo(o.train[0], TRACK_Z); g.lineTo(o.train[1], TRACK_Z); g.stroke(); }

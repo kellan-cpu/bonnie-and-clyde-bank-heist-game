@@ -12,7 +12,7 @@ const Film = {
     if (this.can) { const s = g.getInternalformatParameter(g.RENDERBUFFER, g.RGBA16F, g.SAMPLES); this.most = s && s.length ? Math.max(...s) : 0; } Blit.init(); this.make();
   },
   make() {
-    const T = () => ({ value: null }), U = this.U = { tHdr: T(), tDepth: T(), tMix: T(), tSsr: T(), tMist: T(), tGlow: T(), tShade: T(), tNoise: Noise.tex, uRange: { value: new THREE.Vector2(.4, 9000) }, uPx: { value: new THREE.Vector4() }, uInv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Matrix4() }, uView: { value: new THREE.Matrix4() }, uShade: { value: new THREE.Matrix4() }, uShadeOn: { value: 0 }, uFrame: { value: 0 }, uMist: { value: new THREE.Vector4(0, 12, -6, 300) }, uDrift: { value: new THREE.Vector3() }, uSunC: AIR.sun, uTo: { value: new THREE.Vector3(0, 1, 0) }, uSpot: { value: new THREE.Vector4(.5, .5, 0, 0) }, uLens: { value: new THREE.Vector4(1, 1, 1, 0) }, uBars: { value: 0 } }; Object.assign(U, Water.U);
+    const T = () => ({ value: null }), U = this.U = { tHdr: T(), tDepth: T(), tMix: T(), tSsr: T(), tMist: T(), tGlow: T(), tShade: T(), tNoise: Noise.tex, uRange: { value: new THREE.Vector2(.4, 9000) }, uPx: { value: new THREE.Vector4() }, uInv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Matrix4() }, uView: { value: new THREE.Matrix4() }, uShade: { value: new THREE.Matrix4() }, uShadeOn: { value: 0 }, uFrame: { value: 0 }, uMist: { value: new THREE.Vector4(0, 12, -6, 300) }, uDrift: { value: new THREE.Vector3() }, uSunC: AIR.sun, uTo: { value: new THREE.Vector3(0, 1, 0) }, uSpot: { value: new THREE.Vector4(.5, .5, 0, 0) }, uLens: { value: new THREE.Vector4(1, 1, 1, 0) } }; Object.assign(U, Water.U);
     const VIEW = `uniform vec2 uRange; uniform vec4 uPx; uniform mat4 uInv, uProj, uCam, uView; uniform float uFrame;
       vec3 eyeAt(vec2 q, float d) { vec4 p = uInv * vec4(q * 2. - 1., 1., 1.); vec3 r = p.xyz / p.w; return r * (d / -r.z); }`;
     /* half the size: the picture, and how many metres away it is */
@@ -23,16 +23,18 @@ const Film = {
         float wet = 1. - textureLod(tHdr, u, 0.).a, d = textureLod(tMix, u, 0.).a; if (wet < .03 || d > uRange.y * .9) { gl_FragColor = vec4(0.); return; } if (d > 1500.) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
         vec3 P = eyeAt(u, d), w = (uCam * vec4(P, 1.)).xyz, V = normalize(P); vec2 slope = uRoom > .5 ? vec2(0.) : slopeAt(w, length(P));
         vec3 nW = normalize(vec3(-slope.x, 1., -slope.y)), N = normalize(mat3(uView) * nW); float c = clamp(-dot(V, N), 0., 1.); vec3 R = reflect(V, N), rW = normalize(mat3(uCam) * R); if (rW.y < .003) { rW.y = .003; rW = normalize(rW); R = mat3(uView) * rW; }
-        float F = wet * wetF(c), t0 = 0., s = max(.12, d * .012), t = s * (.6 + .8 * h21(gl_FragCoord.xy + uFrame * 7.13)), ok = 0.; vec2 q = u;
+        float F = wet * wetF(c), t0 = 0., s = max(.12, d * .012), t = s * (.6 + .8 * h21(gl_FragCoord.xy + uFrame * 7.13)), ok = 0., open = 0.; vec2 q = u;
         for (int i = 0; i < STEPS; i++) {
           vec3 p = P + R * t; if (p.z > -uRange.x) break; vec4 k = uProj * vec4(p, 1.); vec2 at = k.xy / k.w * .5 + .5; if (at.x < 0. || at.x > 1. || at.y < 0. || at.y > 1.) break;
-          float z = textureLod(tMix, at, 0.).a, b = -p.z - z;
+          float z = textureLod(tMix, at, 0.).a, b = -p.z - z; open = step(uRange.y * .9, z);
           if (b > 0. && b < (t - t0) * 1.5 + .35) { float lo = t0, hi = t; for (int j = 0; j < 5; j++) { float m = (lo + hi) * .5; p = P + R * m; k = uProj * vec4(p, 1.); vec2 a2 = k.xy / k.w * .5 + .5; float z2 = textureLod(tMix, a2, 0.).a; if (-p.z > z2) { hi = m; at = a2; } else lo = m; } q = at; ok = 1.; break; }
           t0 = t; t += s; s *= GROW;
         }
         vec2 e = min(q, 1. - q); ok *= smoothstep(0., .07, e.x) * smoothstep(0., .07, e.y); vec4 m = textureLod(tMix, q, 0.); if (m.a > uRange.y * .9) ok = 0.;
+        /* between tall buildings the paint has held most of the sky back: where this ray got out to it after all, put the rest in */
+        vec3 sky = envAt(rW, .04); float held = w.z < -600. && w.x > 1200. ? townAt(w, vec3(0., 1., 0.)).y : 1.; if (ok < .01 && open > .5) { m.rgb = sky; ok = 1.; }
         float fog = hazeOf(d); if (uHaze.x <= 0. || uRoom > .5) fog = 0.;
-        gl_FragColor = vec4((m.rgb - envAt(rW, .04)) * F * ok * (1. - fog) * smoothstep(1500., 700., d), 1.);
+        gl_FragColor = vec4((m.rgb - sky * held) * F * ok * (1. - fog) * smoothstep(1500., 700., d), 1.);
       }`.replace('void main', 'SLOPE\nvoid main'), airUniforms(U), { defines: { STEPS: 18, GROW: '1.3' } });
     this.mSsr.fragmentShader = this.mSsr.fragmentShader.replace('SLOPE', Water.LIB);
     /* the air: a walk from the eye to whatever stops it, asking at every step how thick the mist is and whether the sun gets there */
@@ -45,7 +47,7 @@ const Film = {
           float x = (float(i) + j) / float(STEPS), t = far * x * x, dt = max(t - t0, .01); t0 = t; vec3 p = o + v * t;
           vec4 n = textureLod(tNoise, (p + uDrift) * vec3(.0061, .02, .0061), 0.); float k = uMist.x * (.05 + exp(-max(p.y - uMist.z, 0.) / uMist.y)) * (.12 + 3.2 * smoothstep(.42, .95, n.b * .55 + n.a * .5)), s = 1.; /* it lies in banks, thick by the ground and thin above */
           if (uRoom > .5) k = uMist.x * (.6 + .8 * n.b);
-          if (uShadeOn > .5) { vec4 q = uShade * vec4(p, 1.); q.xyz /= q.w; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && q.z < 1.) s = step(q.z - .0015, unpackRGBAToDepth(textureLod(tShade, q.xy, 0.))); else if (uRoom > .5) s = 0.; }
+          if (uShadeOn > .5) { vec4 q = uShade * vec4(p, 1.); q.xyz /= q.w; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. && q.z < 1.) s = step(q.z - .0015, unpackRGBAToDepth(textureLod(tShade, q.xy, 0.))); else if (uRoom > .5) s = 0.; } if (p.z < -600. && p.x > 1200.) s *= townAt(p, vec3(0.)).x;
           vec3 li = uSunC * ph * s * .34 + uAmb * .9; if (uGlow > 0.) li += lampsOn(p, vec3(0., 1., 0.)) * uGlow * 1.4;
           float e = 1. - exp(-k * dt); L += T * e * li; T *= 1. - e;
         }
@@ -69,7 +71,7 @@ const Film = {
         gl_FragColor = vec4(c * .62 * uLens.x + s * .8 * uLens.y + g * .05 * uLens.z + textureLod(tRays, u, 0.).r * uSpot.z * uSunC * .13, 1.);
       }`, Object.assign({ b0: this.B[0], b1: this.B[1], b2: this.B[2], b3: this.B[3], s0: this.S[0], s1: this.S[1], s2: this.S[2], s3: this.S[3], tRays: this.tRays }, U));
     /* the print */
-    this.mPrint = Blit.mat(`uniform sampler2D tHdr, tDepth, tMix, tSsr, tMist, tGlow; uniform vec4 uLens; uniform float uBars; ${AIRLIB} ${VIEW}
+    this.mPrint = Blit.mat(`uniform sampler2D tHdr, tDepth, tMix, tSsr, tMist, tGlow; uniform vec4 uLens; ${AIRLIB} ${VIEW}
       vec3 scene(vec2 q) { return textureLod(tHdr, q, 0.).rgb; }
       float lum(vec3 c) { c = c / (1. + c); return dot(c, vec3(.35, .5, .15)); }
       /* no samples to spare at the lower levels, so jagged edges are found by eye and smoothed along their length */
@@ -93,7 +95,7 @@ const Film = {
         c += textureLod(tGlow, q, 0.).rgb;
         float v = 1. - uLens.w * .62 * smoothstep(.1, .62, r2); c *= v; /* an oval dark edge */
         c = film(c); float l = dot(c, vec3(.3, .55, .15)); c += (h21(gl_FragCoord.xy + fract(uFrame * .137) * 617.) - .5) * (.012 + .022 * uLens.w * (1. - l) * smoothstep(0., .2, l));
-        c *= step(uBars, u.y) * step(uBars, 1. - u.y); gl_FragColor = vec4(c, 1.);
+        gl_FragColor = vec4(c, 1.);
       }`, airUniforms(U), { defines: { FXAA: 0, SSR: 1 } });
   },
   /* throw the old pictures away and set up new ones for this size and level */

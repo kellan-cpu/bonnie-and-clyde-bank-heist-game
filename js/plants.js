@@ -58,10 +58,11 @@ const Plants = {
       { vec3 o = instanceMatrix[3].xyz; float g = .5 + .5 * sin(uTime * .61 + o.x * .019 + o.z * .013), a = sway.x * sway.x; transformed.x += uBreeze * a * (.05 + .11 * g) * sin(uTime * 1.25 + o.x * .31 + o.z * .23); transformed.z += uBreeze * a * (.03 + .06 * g) * sin(uTime * 1.6 + o.x * .17 - o.z * .29); transformed += uBreeze * vLf.x * (.012 + .04 * g) * sin(vec3(5.3, 6.1, 4.7) * uTime + sway.y * vec3(41., 67., 29.) + transformed.yzx * 1.7); }`,
       common: 'varying vec2 vLf;', color: 'if (vLf.x < .5) { laid(5., vO, oN, diffuseColor.rgb, rough, h); h = .012 * vn2(vec2(atan(vO.x, vO.z) * 5., vO.y * 2.2)); } else rough = .62;',
       normal: 'if (vLf.x > .5) normal = normalize(vNormal); else if (uFine > .5) normal = bumped(-vViewPosition, normal, h);',
-      /* a leaf with the sun behind it glows */
+      /* a leaf with the sun behind it glows, and a petal does a little */
       lit: `
       #if NUM_DIR_LIGHTS > 0
-        if (vLf.x > .5) reflectedLight.directDiffuse += diffuseColor.rgb * mix(vec3(1.), vec3(1.25, 1.3, .55), vLf.y * step(diffuseColor.r, diffuseColor.g)) * directLight.color * (.16 + .75 * pow(max(dot(-eW, uAt), 0.), 4.));
+        if (vLf.x > .5) reflectedLight.directDiffuse += diffuseColor.rgb * mix(vec3(.4), vec3(1.25, 1.3, .55), vLf.y * step(diffuseColor.r, diffuseColor.g)) * directLight.color * (.16 + .75 * pow(max(dot(-eW, uAt), 0.), 4.));
+        if (vLf.x > .5) reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.35));
       #endif` } });
     const LOD = [[38, .8, .018, 6, 1, true], [16, 1.25, .035, 5], [6, 2.05, .07, 4], [2, 3.6, .12, 3], [1, 6, .16, 3, .5]]; this.kinds = {}; let seed = 40;
     for (const id in this.KINDS) {
@@ -122,7 +123,7 @@ const Meadow = {
   /* what stands at one spot: how high the ground is, how long the grass, whether it is a field, whether it is reeds */
   spot(x, z, o) {
     const g = World.ground(x, z, _turf); o[0] = g.y; o[1] = o[2] = o[3] = 0; const f = g.surf === 'field', t = Math.abs(z - TRACK_Z); if (!f && g.surf !== 'grass' || t < 5.4) return;
-    let k = 1; if (z < -150 && x > -900 && x < 1500) { const L = World.lakeD(x, z); if (L > -24) { k = smooth(-15, -24, L); if (L > -9 && L < -1.5 && Math.sin(x * .061) + Math.sin(z * .053 + x * .02) > .55) { o[1] = 1; o[3] = 1; return; } } if (World.cityD(x, z) > -30) return; } else if (z > 560) { const d = World.creekD(x, z); if (d < 26) { k = smooth(12, 26, d); if (d < 10.5 && d > 7 && Math.sin(x * .09) + Math.sin(z * .07) > .3) { o[1] = .8; o[3] = 1; return; } } }
+    let k = 1; if (z < -150 && x > -900 && x < 1500) { const L = World.lakeD(x, z); if (L > -24) { k = smooth(-15, -24, L); if (L > -9 && L < -1.5 && Math.sin(x * .061) + Math.sin(z * .053 + x * .02) > .55) { o[1] = 1; o[3] = 1; return; } } if (World.cityD(x, z) > -30) { if (g.surf !== 'grass') return; k = .42; } } else if (z > 560) { const d = World.creekD(x, z); if (d < 26) { k = smooth(12, 26, d); if (d < 10.5 && d > 7 && Math.sin(x * .09) + Math.sin(z * .07) > .3) { o[1] = .8; o[3] = 1; return; } } }
     if (!f) { const n = World.nearRoad(x, z, null, true); if (n && n.e < 9) k *= .25 + .6 * smooth(.5, 5, n.e); if (n && n.e < .35) k = 0; if (World.inTown(x, z, 2)) k *= .34; }
     const c = World.solids.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)); if (c) for (const s of c) { const dx = x - s.x, dz = z - s.z; if (s.r ? s.kind !== 'post' && s.kind !== 'cow' && dx * dx + dz * dz < s.r * s.r : Math.abs(dx * s.c - dz * s.s) < s.hx + .1 && Math.abs(dx * s.s + dz * s.c) < s.hz + .1) return; }
     o[1] = k; o[2] = f ? 1 : 0;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bonnie and Clyde 1934</title>
-<meta name="claude:search" content="A 3D browser game set in Stuart, Iowa, in 1934. Play Clyde riding into town and holding up the First National Bank, then Bonnie racing a Rock Island freight train with a posse behind. Or take a free drive: pick a car and a time of day, roam the whole county, collect twelve pictures with true facts, jump ramps and lose the marshal. Ends with a newspaper front page, notes on what really happened, and a screen on who Bonnie and Clyde were, what they changed, and a modern comparison.">
+<meta name="claude:search" content="A 3D browser game set in Stuart, Iowa, in 1934. Play Clyde riding into town and holding up the First National Bank, then Bonnie racing a Rock Island freight train with a posse behind. Or take a free drive: pick a car and a time of day, roam the whole county, cross the long bridge into the city, collect twelve pictures with true facts, jump ramps and lose the marshal. Ends with a newspaper front page, notes on what really happened, and a screen on who Bonnie and Clyde were, what they changed, and a modern comparison.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#17302f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -83,7 +83,7 @@
   <section id="garage" class="screen side" hidden aria-labelledby="ga-h">
     <div class="sheet">
       <h2 id="ga-h">Free drive</h2>
-      <p>The whole county is open, with no clock and no way to lose. Twelve places are waiting to be photographed.</p>
+      <p>The whole county is open, with no clock and no way to lose. Find twelve places to photograph, or take the north road over the lake to the city.</p>
       <fieldset><legend>Car</legend><div id="ga-car" class="picks"></div></fieldset>
       <p id="ga-note" aria-live="polite"></p>
       <fieldset><legend>Time of day</legend><div id="ga-hour" class="picks"></div></fieldset>
@@ -110,7 +110,7 @@
     <div class="sheet">
       <h2 id="help-h">How to play</h2>
       <p>The job has three parts, and you can restart from any part you have reached. Nobody in the game can be shot or run down.</p>
-      <p>In free drive you can go anywhere in the county. Stop in a yellow ring to take a picture. Stars on the map are jumps. If the marshal comes after you, lose him or let him write you a ticket.</p>
+      <p>In free drive you can go anywhere in the county, and over the long bridge into the city. Stop in a yellow ring to take a picture. Stars on the map are jumps. If the marshal comes after you, lose him or let him write you a ticket.</p>
       <h3 data-keys>In the car</h3>
       <dl class="keys" data-keys><div><dt>Drive</dt><dd>Arrows or W A S D</dd></div><div><dt>Hurry in town, slide anywhere else</dt><dd>Space</dd></div><div><dt>Take a picture (free drive)</dt><dd>E</dd></div><div><dt>Drop nails</dt><dd>Q</dd></div><div><dt>Horn</dt><dd>H</dd></div><div><dt>Look back</dt><dd>C</dd></div><div><dt>Put the car on the road</dt><dd>R</dd></div></dl>
       <h3 data-keys>In the bank</h3>
@@ -125,7 +125,7 @@
     <div class="sheet">
       <h2 id="pause-h">Paused</h2>
       <p class="quiet">The game is paused.</p>
-      <div class="free where" hidden><canvas id="county" role="img" aria-label="Map of the county, with the pictures, the jumps and your car"></canvas><p class="legend"><span><i class="todo"></i>Picture</span><span><i class="got"></i>Taken</span><span><i class="jump"></i>Jump</span><span><i class="you"></i>You</span></p></div>
+      <div class="free where" hidden><canvas id="county" role="img" aria-label="Map of the county, the lake and the city, with the pictures, the jumps and your car"></canvas><p class="legend"><span><i class="todo"></i>Picture</span><span><i class="got"></i>Taken</span><span><i class="jump"></i>Jump</span><span><i class="you"></i>You</span></p></div>
       <div class="free" hidden role="group" aria-labelledby="hour-h"><h3 id="hour-h">Time of day</h3><div class="picks"><button type="button" data-hour="morning">Morning</button><button type="button" data-hour="evening">Evening</button><button type="button" data-hour="night">Night</button></div></div>
       <div class="stack"><button id="b-resume" type="button" class="main" data-first>Resume</button><button id="b-road" type="button">Put the car on the road</button><button id="b-check" type="button" hidden></button><button id="b-restart" type="button">Restart this part</button><button id="b-album" type="button" class="free" hidden>Album</button><button id="b-garage" type="button" class="free" hidden>Change cars</button><button id="b-help2" type="button">How to play</button><button type="button" data-sound>Sound: on</button><button id="b-look" type="button">Picture: automatic</button><button id="b-quit" type="button">Quit to title</button></div>
     </div>
@@ -164,7 +164,7 @@
             <p>The game leaves out the worst of it. The gang is believed to have killed at least nine lawmen and four civilians. Bonnie Parker and Clyde Barrow were shot dead by a posse near Gibsland, Louisiana, on May 23, 1934, 37&nbsp;days after Stuart.</p>
             <h3>What this game made up</h3>
             <p>Only the first two turns of the getaway are real. The rest of the road is invented, and so are the freight train race, the marshal, the errands, the money in the vault, the farm lane and the barn, the nails, the change of cars, and everything anyone says. The shops around the bank are invented too.</p>
-            <p>So is most of the free drive: its county roads, its three jumps, and a marshal who chases speeders. The bank, the Rock Island depot, All Saints and the White Pole Road are real places, drawn loosely. The notes in the album are true.</p>
+            <p>So is most of the free drive: its county roads, its three jumps, and a marshal who chases speeders. The mountains on the horizon, the big lake, the long bridge and the whole city across the water are made up too. The bank, the Rock Island depot, All Saints and the White Pole Road are real places, drawn loosely. The notes in the album are true.</p>
           </div>
         </div>
         <h3>Where the facts come from</h3>

@@ -1,9 +1,9 @@
 /* Runs the tests three at a time and says which passed.
-   node tests/run.js               all of them, in about three minutes
+   node tests/run.js               all of them, in about six minutes
    node tests/run.js keys touch    only those */
 const { spawn } = require('child_process'), path = require('path');
 const ALL = ['keys ride', 'keys bank', 'touch touch', 'touch frame', 'whole-game full', 'whole-game misc', 'whole-game cdn', 'road-button 1', 'road-button 3', 'last-screen 1366 641', 'last-screen 390 844 touch', 'overlaps 1366 641', 'overlaps 390 844 touch', 'overlaps 844 390 touch',
-  'free-drive 960 540', 'free-drive 390 844 touch', 'free-drive-overlaps 1366 641', 'free-drive-overlaps 390 844 touch', 'free-drive-overlaps 844 390 touch', 'controller 1366 641', 'album 1366 641', 'album 390 844 touch', 'jumps freight', 'jumps south', 'jumps creek', 'freight', 'marshal', 'random-player 1 5', 'random-player 2 5', 'one-file 1366 641'];
+  'free-drive 960 540', 'free-drive 390 844 touch', 'free-drive-overlaps 1366 641', 'free-drive-overlaps 390 844 touch', 'free-drive-overlaps 844 390 touch', 'controller 1366 641', 'album 1366 641', 'album 390 844 touch', 'jumps freight', 'jumps south', 'jumps creek', 'freight', 'marshal', 'random-player 1 5', 'random-player 2 5', 'one-file 1366 641', 'city drive', 'city walls', 'city life', 'pictures 0 1', 'pictures 2', 'pictures 3'];
 const want = process.argv.slice(2), list = want.length ? ALL.filter(t => want.includes(t.split(' ')[0])) : ALL, failed = [], T0 = Date.now(); let next = 0;
 const wrong = out => /^(FAIL|BAD|FAILED|TEST)\b/m.test(out) || /covers:|off the screen:/.test(out) || /^(errs|errors) \[(?!\])/m.test(out);
 const one = t => new Promise(done => {
