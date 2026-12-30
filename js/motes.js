@@ -27,20 +27,20 @@ class Swarm {
           } else {
             vec4 q = viewMatrix * vec4(p, 1.); float px = s * max(1., -q.z * .0016 / max(s, 1e-4)); vec2 e = position.xy;
             if (kind > 1.5 && kind < 4.5) { vec3 v = (viewMatrix * vec4(b.xyz, 0.)).xyz; vec2 d = v.xy; float l = length(d), far = min(l * .015, .3); d = l > .01 ? d / l : vec2(0., 1.); q.xy += d * e.y * (px + far) + vec2(-d.y, d.x) * e.x * px; } else q.xy += e * px * (kind > 4.5 && kind < 5.5 ? 5. : 1.);
-            vP = p; gl_Position = projectionMatrix * q; vK.y *= min(1., s / px * 1.6);
+            vP = p; gl_Position = projectionMatrix * q; vK.y *= min(1., s / px * 1.6); if (kind > 4.5 && kind < 5.5) vK.y *= smoothstep(1.5, 6., -q.z); /* never one right in the lens */
           }
           if (s <= 0.) gl_Position = vec4(2., 2., 2., 1.);
         }`,
       fragmentShader: `varying vec2 u; varying vec3 vP, vN, vC; varying vec2 vK; ${AIRLIB} ${LAMPLIB}
         void main() {
-          float k = vK.x, show = vK.y, a = show; vec3 e = normalize(vP - cameraPosition); vec3 li = uAmb + uSun * (.2 + .55 * abs(dot(normalize(vN), uAt)) + .5 * pow(max(dot(e, uAt), 0.), 4.)); if (uGlow > 0.) li += lampsOn(vP, vec3(0., 1., 0.)) * uGlow; vec3 c = vC * li;
+          float k = vK.x, show = vK.y, a = show; vec3 e = normalize(vP - cameraPosition), sun = uSun * townAt(vP, vec3(0., 1., 0.)).x; vec3 li = uAmb + sun * (.2 + .55 * abs(dot(normalize(vN), uAt)) + .5 * pow(max(dot(e, uAt), 0.), 4.)); if (uGlow > 0.) li += lampsOn(vP, vec3(0., 1., 0.)) * uGlow; vec3 c = vC * li;
           if (k < .5) { if (abs(u.x) > (1. - u.y * u.y) * (1. + .3 * u.y)) discard; c *= .82 + .3 * smoothstep(.0, .12, abs(u.x)); }
           else if (k < 1.5) { if (dot(u, u) > 1.) discard; }
           else if (k < 2.5) { float r = dot(u, u); if (r > 1.) discard; a *= .75 * (1. - r * .5); c = (envAt(reflect(e, normalize(vec3(u.x, 1., u.y))), .1) * .5 + li * vec3(.5, .62, .6) * .5); }
           else if (k < 3.5) { float r = dot(u, u); if (r > 1.) discard; r = 1. - r; c = mix(vec3(3.5, .5, .06), vec3(9., 5., 1.9), show) * r * show; a = 0.; }
           else if (k < 4.5) { float r = dot(u, u); if (r > 1.) discard; c = vec3(4.5, 1.1, .18) * (1. - r) * show; a = 0.; }
-          else if (k < 5.5) { float r = length(u); if (r > 1.) discard; r = 1. - r; c = vec3(.75, 1.05, .2) * (3.5 * smoothstep(.78, .95, r) + .16 * r * r) * show; a = 0.; }
-          else if (k < 6.5) { float r = dot(u, u); if (r > 1.) discard; c = (uSun * (uRoom > .5 ? .8 : .1 + 2.2 * pow(max(dot(e, uAt), 0.), 6.)) + uAmb * .12) * (1. - r) * show * .5; a = 0.; }
+          else if (k < 5.5) { float r = length(u); if (r > 1.) discard; r = 1. - r; c = vec3(.8, 1.05, .2) * (6. * smoothstep(.74, .92, r) + .3 * r * r) * show; a = 0.; }
+          else if (k < 6.5) { float r = dot(u, u); if (r > 1.) discard; c = (sun * (uRoom > .5 ? .8 : .1 + 2.2 * pow(max(dot(e, uAt), 0.), 6.)) + uAmb * .12) * (1. - r) * show * .5; a = 0.; }
           else if (k < 7.5) { vec2 q = abs(u); float rim = smoothstep(.9, .86, max(q.x, q.y * 1.02)); c *= .74 + .26 * rim; c *= 1. - .3 * smoothstep(.42, .3, length(u * vec2(1.5, 1.))) * smoothstep(.1, .2, length(u * vec2(1.5, 1.))); }
           gl_FragColor = vec4(develop(k > 2.5 && k < 6.5 ? c : airOn(c, vP)) * (k > 2.5 && k < 6.5 ? 1. : a), a);
         }` });
@@ -74,7 +74,7 @@ class Swarm {
   write(i, o, x, y, z, vx, vy, vz, A, B, C) {
     const k = this.kind[i], t = this.age[i] / this.life[i], flat = k === 0 || k === 7 || k === 8; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = this.s[i];
     if (flat) { B[o] = this.seed[i]; B[o + 3] = this.rest[i] ? 9.5 : this.ph[i] % 8; } else { B[o] = vx; B[o + 1] = vy; B[o + 2] = vz; }
-    let show = k === 5 ? Math.pow(Math.max(0, Math.sin(this.clock * (.9 + this.seed[i]) + this.seed[i] * 60)), 6) : k === 6 ? Math.min(1, t * 6, (1 - t) * 6) * (.4 + .6 * Math.abs(Math.sin(this.clock * 1.7 + this.seed[i] * 80))) : k === 4 ? (1 - t) * (.6 + .4 * Math.sin(this.clock * 23 + this.seed[i] * 50)) : k === 3 ? 1 - t * t : Math.min(1, (1 - t) * 8); C[o + 3] = k + clamp(show, 0, .97);
+    let show = k === 5 ? Math.pow(Math.max(0, Math.sin(this.clock * (.9 + this.seed[i]) + this.seed[i] * 60)), 3) : k === 6 ? Math.min(1, t * 6, (1 - t) * 6) * (.4 + .6 * Math.abs(Math.sin(this.clock * 1.7 + this.seed[i] * 80))) : k === 4 ? (1 - t) * (.6 + .4 * Math.sin(this.clock * 23 + this.seed[i] * 50)) : k === 3 ? 1 - t * t : Math.min(1, (1 - t) * 8); C[o + 3] = k + clamp(show, 0, .97);
   }
   clear() { this.life.fill(0); this.count = 0; }
 }
@@ -103,11 +103,11 @@ const Motes = {
   step(dt, cam, cars) {
     const w = this.w, p = cam.position, r = Math.random; if (!w) return; if (this.at && Math.hypot(p.x - this.at[0], p.z - this.at[1]) > 60) { w.clear(); this.look = 0; this.first = true; } this.at = [p.x, p.z];
     if ((this.look -= dt) <= 0) { this.look = .5; this.near = Plants.all.filter(t => Math.abs(t.x - p.x) < 40 && Math.abs(t.z - p.z) < 40); for (let i = 0; i < w.use; i++) if (w.home[i] && w.life[i] > 0) { const dx = w.x[i] - p.x, dz = w.z[i] - p.z; if (dx * dx + dz * dz > (w.kind[i] === 6 ? 250 : 2600)) { w.life[i] = 0; w.count--; } } }
-    const most = w.use * .55, want = Math.min(most, this.near.length * 16 + 60); let left = this.first ? 400 : 5; this.first = false;
+    const most = w.use * .55, want = Math.min(most, this.near.length * 16 + (Day.dark ? 170 : 60)); let left = this.first ? 400 : 5; this.first = false;
     while (w.count < want && left-- > 0) {
       const t = this.near.length && r() < .8 ? this.near[r() * this.near.length | 0] : null;
       if (t) { const a = r() * TAU, d = Math.sqrt(r()) * 5.5 * t.k, high = left < 5 && r() < .4, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, petal = t.kind === 'bloom', c = petal ? 0xf6d3c8 : r() < .3 ? 0xb99a3e : r() < .5 ? 0x9a6a34 : 0x7f9a44; const i = w.put(MOTE.leaf, x, high ? t.y + t.top * (.4 + r() * .5) : w.floor(x, z) + .02, z, 0, 0, 0, petal ? .03 + r() * .02 : .06 + r() * .05, 14 + r() * 30, c, 1); if (!high) w.rest[i] = 1; }
-      else if (Day.dark) { const x = p.x + (r() - .5) * 60, z = p.z + (r() - .5) * 60; World.footing(x, z, _mg); if (_mg.surf === 'field' || _mg.surf === 'grass') w.put(MOTE.fly, x, _mg.y + .4 + r() * 1.6, z, 0, 0, 0, .035, 8 + r() * 12, 0xffffff, 1); }
+      else if (Day.dark) { const d = cam.getWorldDirection(_md), a = Math.atan2(d.x, d.z) + (r() - .5) * 2.2, l = 5 + r() * 42, x = p.x + Math.sin(a) * l, z = p.z + Math.cos(a) * l; /* mostly ahead, where they are seen */ World.footing(x, z, _mg); if (_mg.surf === 'field' || _mg.surf === 'grass') w.put(MOTE.fly, x, _mg.y + .4 + r() * 1.6, z, 0, 0, 0, .045, 8 + r() * 12, 0xffffff, 1); }
       else { const d = cam.getWorldDirection(_md), a = 2.5 + r() * 9; w.put(MOTE.dust, p.x + d.x * a + (r() - .5) * 9, p.y + d.y * a + (r() - .5) * 5, p.z + d.z * a + (r() - .5) * 9, 0, 0, 0, .006 + r() * .008, 3 + r() * 5, 0xffffff, 1); }
     }
     w.still = Game.calm; w.step(dt, cars);

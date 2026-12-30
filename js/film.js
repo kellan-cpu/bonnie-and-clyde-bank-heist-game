@@ -23,7 +23,7 @@ const Film = {
         float wet = 1. - textureLod(tHdr, u, 0.).a, d = textureLod(tMix, u, 0.).a; if (wet < .03 || d > uRange.y * .9) { gl_FragColor = vec4(0.); return; } if (d > 1500.) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
         vec3 P = eyeAt(u, d), w = (uCam * vec4(P, 1.)).xyz, V = normalize(P); vec2 slope = uRoom > .5 ? vec2(0.) : slopeAt(w, length(P));
         vec3 nW = normalize(vec3(-slope.x, 1., -slope.y)), N = normalize(mat3(uView) * nW); float c = clamp(-dot(V, N), 0., 1.); vec3 R = reflect(V, N), rW = normalize(mat3(uCam) * R); if (rW.y < .003) { rW.y = .003; rW = normalize(rW); R = mat3(uView) * rW; }
-        float F = wet * wetF(c), t0 = 0., s = max(.12, d * .012), t = s * (.6 + .8 * h21(gl_FragCoord.xy + uFrame * 7.13)), ok = 0., open = 0.; vec2 q = u;
+        float F = wetF(c), t0 = 0., s = max(.12, d * .012), t = s * (.6 + .8 * h21(gl_FragCoord.xy + uFrame * 7.13)), ok = 0., open = 0.; vec2 q = u;
         for (int i = 0; i < STEPS; i++) {
           vec3 p = P + R * t; if (p.z > -uRange.x) break; vec4 k = uProj * vec4(p, 1.); vec2 at = k.xy / k.w * .5 + .5; if (at.x < 0. || at.x > 1. || at.y < 0. || at.y > 1.) break;
           float z = textureLod(tMix, at, 0.).a, b = -p.z - z; open = step(uRange.y * .9, z);
@@ -87,7 +87,7 @@ const Film = {
         vec2 q = u - .5; float wide = uPx.z / uPx.w, r2 = q.x * q.x * 1.25 + q.y * q.y * .55; q *= 1. - uLens.w * .035 * (.36 - r2); q += .5; vec2 f = (q - .5) * r2 * .0042 * uLens.w; /* a barrel bend and a little colour at the edges, wider than tall */
         vec3 c = ironed(q); if (uLens.w > 0. && r2 > .05) { c.r = mix(c.r, scene(q + f).r, .85); c.b = mix(c.b, scene(q - f).b, .85); }
       #if SSR
-        if (textureLod(tHdr, q, 0.).a < .98) { float p = uPx.y * 2.; vec4 s = textureLod(tSsr, q, 0.) * 1.5; for (int i = 1; i < 4; i++) { float o = p * (float(i) * 1.6 - .4), k = 1. - float(i) * .22; s += (textureLod(tSsr, q + vec2(0., o), 0.) + textureLod(tSsr, q - vec2(0., o), 0.)) * k; } c = max(c + s.rgb / max(s.a, .01), 0.); } /* ripples draw a reflection out up and down */
+        float wet = 1. - textureLod(tHdr, q, 0.).a; if (wet > .02) { float p = uPx.y * 2.; vec4 s = textureLod(tSsr, q, 0.) * 1.5; for (int i = 1; i < 4; i++) { float o = p * (float(i) * 1.6 - .4), k = 1. - float(i) * .22; s += (textureLod(tSsr, q + vec2(0., o), 0.) + textureLod(tSsr, q - vec2(0., o), 0.)) * k; } c = max(c + s.rgb / max(s.a, .01) * wet, 0.); } /* ripples draw a reflection out up and down. How wet it is comes from this very spot, or the rim of a puddle goes black */
       #endif
         { /* the mist was worked out small: take it from whichever small spots lie at the same distance */
           float z = texture(tDepth, q).r, d = uRange.x * uRange.y / (uRange.y - z * (uRange.y - uRange.x)); vec2 n = vec2(textureSize(tMist, 0)), g = q * n - .5, b = floor(g), e = g - b; vec4 s = vec4(0.); float w = 0.;

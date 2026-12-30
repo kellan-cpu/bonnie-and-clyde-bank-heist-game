@@ -37,6 +37,11 @@ const AIRLIB = `
   float underCars(vec3 p) {
     float a = 1.; for (int i = 0; i < 10; i++) { vec4 c = uCars[i]; vec2 d = p.xz - c.xy; if (dot(d, d) > 18.) continue; float s = sin(c.z), k = cos(c.z); vec2 q = abs(vec2(d.x * k - d.y * s, d.x * s + d.y * k)) - vec2(.62, c.w - .55); a *= mix(.22, 1., smoothstep(-.45, .8, length(max(q, 0.)) + min(max(q.x, q.y), 0.))); } return a;
   }
+  /* the simplest picture has no shadows from the sun. There each of the nearest cars is two boxes, a long low one and a short high one, and this asks whether either stands between here and the light */
+  float pastCars(vec3 p, vec3 l) {
+    float a = 0.; for (int i = 0; i < 5; i++) { vec4 c = uCars[i]; vec2 d = p.xz - c.xy; if (dot(d, d) > 50.) continue; float s = sin(c.z), k = cos(c.z); vec3 o = vec3(d.x * k - d.y * s, 0., d.x * s + d.y * k), v = 1. / (vec3(l.x * k - l.z * s, max(l.y, .05), l.x * s + l.z * k) + 1e-4);
+      for (int j = 0; j < 2; j++) { vec3 h = j < 1 ? vec3(.86, .36, c.w) : vec3(.66, .42, 1.), m = j < 1 ? vec3(0., .6, 0.) : vec3(0., 1.25, -.35), q = (m - o) * v, e = h * abs(v), n = q - e, f = q + e; a = max(a, smoothstep(0., .5, min(f.x, min(f.y, f.z)) - max(n.x, max(n.y, n.z)))); } } return 1. - a;
+  }
   vec2 skyUV(vec3 d) { return vec2(atan(d.z, d.x + 1e-5) * .15915494 + .5, sqrt(clamp(d.y, 0., 1.))); }
   /* inside the bank: plaster above, boards below, and daylight standing in the windows east and south */
   vec3 roomAt(vec3 d, float r) {
@@ -169,7 +174,12 @@ const pbrOn = m => {
       radiance += envAt(normalize(mix(rW, nW, material.roughness * material.roughness)), material.roughness);`);
     /* lacquer over the colour of a car: a second, smoother skin */
     F('aomap_fragment', `reflectedLight.indirectDiffuse *= town.y; reflectedLight.indirectSpecular *= town.y;
-      if (uFine > .5 && (vS.w < 8.5 || vS.w > 9.5) && dot(geometry.normal, viewMatrix[1].xyz) > .75) { float k = underCars(vL); reflectedLight.indirectDiffuse *= k; reflectedLight.indirectSpecular *= k; }
+      if (uRoom < .5 && (uFine > .5 ? vS.w < 8.5 || vS.w > 9.5 : ${!!k && /^(road|land|city)$/.test(k.key)} || abs(vS.w - 4.) < .5) && dot(geometry.normal, viewMatrix[1].xyz) > .75) {
+        float k = underCars(vL); reflectedLight.indirectDiffuse *= k; reflectedLight.indirectSpecular *= k;
+      #if NUM_DIR_LIGHTS > 0
+        if (uFine < .5) { k = pastCars(vL, normalize((vec4(directLight.direction, 0.) * viewMatrix).xyz)); reflectedLight.directDiffuse *= k; reflectedLight.directSpecular *= k; }
+      #endif
+      }
       if (vS.w > 8.5 && vS.w < 9.5) {
         float f = .04 + .96 * pow(1. - clamp(dot(geometry.viewDir, geometry.normal), 0., 1.), 5.); vec3 l = envAt(rW, .03) * f * town.y;
       #if NUM_DIR_LIGHTS > 0

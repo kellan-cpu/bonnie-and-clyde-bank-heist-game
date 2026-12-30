@@ -33,7 +33,7 @@ const Day = {
     S.uC.value.forEach(v3); v3(AIR.at.value).normalize(); S.uDisc.value.set(n(), n(), 0); v3(S.uFace.value); v3(S.uHalo.value); v3(S.uCloudS.value); v3(S.uCloudA.value); Sky.cover = n(); v3(AIR.ground.value);
     W.hemi.color.setRGB(n(), n(), n()); W.hemi.groundColor.setRGB(n(), n(), n()); W.hemi.intensity = 1; const s = v3(AIR.sun.value); light(W.sun, s.x, s.y, s.z); v3(W.dir).normalize(); AIR.haze.value.set(n(), n(), 0, 0); Film.U.uMist.value.set(n(), n(), n(), n()); v3(AIR.amb.value); Signs.plain.color.setRGB(n(), n(), n());
     if (this.k >= 1 || (this.casts = (this.casts || 0) + 1) % 5 === 0) City.cast(W.dir);
-    { const q = AIR.amb.value, k = Math.min(1, (q.x + q.y + q.z) / 1.6); (W.wires || []).forEach(([m, c]) => m.color.copy(c).multiplyScalar(k)); } LAMPS.glow.value = n(); S.uMoon.value = n(); AIR.expo.value = n(); Glow.mesh.visible = LAMPS.glow.value > .01;
+    { const q = AIR.amb.value, k = Math.min(1, (q.x + q.y + q.z) / 1.6); (W.wires || []).forEach(([m, c]) => m.color.copy(c).multiplyScalar(k)); } LAMPS.glow.value = n(); S.uMoon.value = n(); AIR.expo.value = this.expo = n(); Glow.mesh.visible = LAMPS.glow.value > .01;
   },
   get dark() { return LAMPS.glow.value > .3; },
   /* headlamps that really light the road: the driver's own car first, then up to three more. Each: {x, y, z, yaw, pitch, reach, on} */

@@ -58,10 +58,10 @@ const Plants = {
       { vec3 o = instanceMatrix[3].xyz; float g = .5 + .5 * sin(uTime * .61 + o.x * .019 + o.z * .013), a = sway.x * sway.x; transformed.x += uBreeze * a * (.05 + .11 * g) * sin(uTime * 1.25 + o.x * .31 + o.z * .23); transformed.z += uBreeze * a * (.03 + .06 * g) * sin(uTime * 1.6 + o.x * .17 - o.z * .29); transformed += uBreeze * vLf.x * (.012 + .04 * g) * sin(vec3(5.3, 6.1, 4.7) * uTime + sway.y * vec3(41., 67., 29.) + transformed.yzx * 1.7); }`,
       common: 'varying vec2 vLf;', color: 'if (vLf.x < .5) { laid(5., vO, oN, diffuseColor.rgb, rough, h); h = .012 * vn2(vec2(atan(vO.x, vO.z) * 5., vO.y * 2.2)); } else rough = .62;',
       normal: 'if (vLf.x > .5) normal = normalize(vNormal); else if (uFine > .5) normal = bumped(-vViewPosition, normal, h);',
-      /* a leaf with the sun behind it glows, and a petal does a little */
+      /* a leaf with the sun behind it glows, and a petal does a little. Where nothing casts a shadow every leaf would, so there it is held back */
       lit: `
       #if NUM_DIR_LIGHTS > 0
-        if (vLf.x > .5) reflectedLight.directDiffuse += diffuseColor.rgb * mix(vec3(.4), vec3(1.25, 1.3, .55), vLf.y * step(diffuseColor.r, diffuseColor.g)) * directLight.color * (.16 + .75 * pow(max(dot(-eW, uAt), 0.), 4.));
+        if (vLf.x > .5) reflectedLight.directDiffuse += diffuseColor.rgb * mix(vec3(.4), vec3(1.25, 1.3, .55), vLf.y * step(diffuseColor.r, diffuseColor.g)) * directLight.color * (.16 + .75 * pow(max(dot(-eW, uAt), 0.), 4.)) * (uFine > .5 ? 1. : .4);
         if (vLf.x > .5) reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.35));
       #endif` } });
     const LOD = [[38, .8, .018, 6, 1, true], [16, 1.25, .035, 5], [6, 2.05, .07, 4], [2, 3.6, .12, 3], [1, 6, .16, 3, .5]]; this.kinds = {}; let seed = 40;

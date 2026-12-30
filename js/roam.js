@@ -282,7 +282,7 @@ const Roam = {
     Glow.begin(); if (!Day.dark) { Glow.end(); Day.beams([]); return; }
     const me = this.car, p = Rig.cam.position, T = Chase.train, near = [], put = (c, k) => { if (c.root.visible && c !== me) near.push([Math.hypot(c.x - p.x, c.z - p.z), c, k]); }, beam = (c, on) => ({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: c.pitch, on });
     Traffic.list.forEach(t => put(t.c, 1)); County.list.forEach(t => put(t.c, t.lamp)); if (Law.state === 'chase' || Law.state === 'done') put(Law.car, 1); near.sort((a, b) => a[0] - b[0]); near.length = Math.min(near.length, 5);
-    Glow.car(me); near.forEach(q => Glow.car(q[1], q[2])); const B = [beam(me, 1), ...near.slice(0, 2).filter(q => q[0] < 110).map(q => beam(q[1], q[2] * .9))];
+    Glow.car(me); near.forEach(q => Glow.car(q[1], q[2])); const B = [beam(me, 1), ...near.slice(0, 2).filter(q => q[0] < 110).map(q => beam(q[1], q[2] * .35))]; /* a car close behind should not turn the road to daylight */
     if (T.root.visible) { Glow.add(T.x - .9, TRACK_Y + 3.35, TRACK_Z, 1.5); if (Math.abs(T.x - p.x) < 260) B.push({ x: T.x - 1.4, y: TRACK_Y, z: TRACK_Z, yaw: Math.PI / 2, pitch: .05, h: 3.3, reach: 90, on: 1 }); } Glow.end(); Day.beams(B);
   },
   nature(dt) { if ((this.call -= dt) > 0) return; const n = this.hour === 'night'; if (World.cityD(this.car.x, this.car.z) > -20) { this.call = (n ? 5 : 2.2) + Math.random() * (n ? 9 : 5); if (Math.random() < .72) Sound.horn(.04 + Math.random() * .1); else Sound.bell(n ? 520 : 690, .03); return; } this.call = (n ? 1.6 : 5) + Math.random() * (n ? 2.4 : 7); if (this.car.speed > 17) return; if (!n) Sound.bird(); else if (Math.random() < .1 && Math.abs(this.car.x) > 300) Sound.owl(); else Sound.cricket(); },

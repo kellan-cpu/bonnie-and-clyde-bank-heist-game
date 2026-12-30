@@ -37,7 +37,7 @@ Everything is drawn by the game's own code while it runs. There are no picture f
 | PBR materials | Every surface has its own roughness, metal and shine. Lacquer and chrome on the cars, brick, wet paving. | `js/paint.js` |
 | Ridged fractal terrain | The mountains all around the horizon. | `js/ridge.js` |
 | Procedural foliage | Trees grown twig by twig, and grass that bends in the wind and flattens under the wheels. | `js/plants.js` |
-| Particle simulation | Leaves, gravel, sparks, splashes, cinders from the engine, fireflies after dark. | `js/motes.js` |
+| Particle simulation | Leaves, gravel, sparks, splashes, cinders from the engine, fireflies in the evening and at night. | `js/motes.js` |
 | Procedural city | Over the bridge at the end of the north road. | `js/city.js`, `js/streets.js` |
 | Screen-space reflections | Puddles in town, streets in the city, the lake. | `js/film.js` |
 | Ocean wave spectrum | The lake: 4,096 waves from the JONSWAP spectrum, added up with a Fourier transform. | `js/lake.js` |
@@ -46,7 +46,7 @@ Everything is drawn by the game's own code while it runs. There are no picture f
 | God rays | Look toward the sun, through trees or between buildings. | `js/film.js` |
 | Anamorphic lens | Long flat streaks from the sun, headlights and street lamps, and wide bars in the story scenes. | `js/film.js` |
 
-There are four picture levels. The game measures how fast the computer is, picks one, and changes it while you play if it has to. The lowest leaves out sun shadows, screen-space reflections, god rays and the lens. **Picture** in the pause menu switches between automatic, best and fastest. It needs a browser with WebGL 2.
+There are four picture levels. The game measures how fast the computer is, picks one, and changes it while you play if it has to. The lowest leaves out screen-space reflections, god rays, the lens and all sun shadows except those of the nearest cars. **Picture** in the pause menu switches between automatic, best and fastest. It needs a browser with WebGL 2.
 
 ## What is true
 

@@ -121,7 +121,7 @@ const Game = {
     Sky.step(gl, this.aged || 0); Water.step(this.aged || 0); this.aged = 0; if (indoors) Bank.picture(gl); else { this.look(Rig.cam); if (this.state === 'play' && !Cut.on && (this.part === 3 || (this.part === 4 && Law.state === 'chase' && !Roam.shot && !Roam.from))) Mirror.draw(gl); else Mirror.hide(); if (this.part === 3 && !Cut.on) Hurt.draw(gl); }
   },
   /* one picture of the country, on the whole page or on a part of it */
-  look(cam, view) { const p = PARTS[this.part], c = p && p.car; Plants.place(cam, Mirror.shown ? 420 : 0); Streets.place(cam); this.under(cam); Meadow.step(this.gl, cam, c && c.x !== undefined ? c : null); Film.draw(this.gl, this.world, cam, this.air, { sun: World.sun, view }); },
+  look(cam, view) { const p = PARTS[this.part], c = p && p.car; Plants.place(cam, Mirror.shown ? 420 : 0); Streets.place(cam); this.under(cam); Meadow.step(this.gl, cam, c && c.x !== undefined ? c : null); const q = cam.position; AIR.expo.value = Day.expo * (1 + .36 * (1 - Sky.U.uMoon.value) * smooth(4, 70, World.cityD(q.x, q.z)) * smooth(70, 25, q.y)); /* between tall buildings the eye opens up a little */ Film.draw(this.gl, this.world, cam, this.air, { sun: World.sun, view }); AIR.expo.value = Day.expo; },
   /* the ten cars nearest the camera, for the dark patch that each of them has under it */
   under(cam) {
     const p = cam.position, L = [], add = (x, z, yaw, l) => { const d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < 4900) L.push([d, x, z, yaw, l]); }; Object.values(Cast.cars).forEach(c => { if (c.root.visible && !(c.air && c.y - c.g.y > .5)) add(c.x, c.z, c.yaw, c.kind === 'truck' ? 3 : 2.2); });
