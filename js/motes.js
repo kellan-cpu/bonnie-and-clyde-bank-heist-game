@@ -11,40 +11,40 @@ const MOTE_D =  [7.2,  .35,  .3,  .6,   1.4,  2,  3,   6.4, 4.2]; /* how firmly 
 const MOTE_B =  [0,    .34,  0,   .5,   .2,   0,  0,   0,   .05]; /* how much of a fall it gives back */
 const MOTE_S =  [1,    0,    0,   0,    0,    0,  0,   1,   1]; /* does it lie where it lands */
 
+const moteMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: Object.assign(airUniforms(), lampUniforms()),
+  vertexShader: `attribute vec4 a, b, c; varying vec2 u; varying vec3 vP, vN, vC; varying vec2 vK;
+    mat3 turn(vec3 k, float t) { float s = sin(t), q = cos(t), o = 1. - q; return mat3(o * k.x * k.x + q, o * k.x * k.y + k.z * s, o * k.x * k.z - k.y * s, o * k.x * k.y - k.z * s, o * k.y * k.y + q, o * k.y * k.z + k.x * s, o * k.x * k.z + k.y * s, o * k.y * k.z - k.x * s, o * k.z * k.z + q); }
+    void main() {
+      u = position.xy; float kind = floor(c.w), show = fract(c.w) * 1.02, s = a.w; vC = pow(c.rgb, vec3(2.2)); vK = vec2(kind, show); vec3 p = a.xyz; vN = vec3(0., 1., 0.);
+      if (kind < .5 || kind > 6.5) { /* a flat thing, tumbling, or lying on the ground */
+        float lie = step(9., abs(b.w)), seed = b.x * 6.28; mat3 R = lie > .5 ? turn(vec3(0., 1., 0.), seed) * turn(vec3(1., 0., 0.), .16 * sin(seed * 7.)) : turn(normalize(vec3(sin(seed), .35, cos(seed))), b.w * 6.) * turn(vec3(0., 1., 0.), seed * 3.);
+        vec2 k = kind > 7.5 ? vec2(.11, 1.) : kind > 6.5 ? vec2(1.15, .5) : vec2(.62, 1.); vec3 q = vec3(position.x * k.x, kind > 6.5 && kind < 7.5 ? .22 * sin(position.x * 2.4 + b.w * 9.) * (1. - lie * .7) : .12 * position.y * position.y, position.y * k.y) * s; p += R * q; vN = R * vec3(0., 1., 0.); vP = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+      } else {
+        vec4 q = viewMatrix * vec4(p, 1.); float px = s * max(1., -q.z * .0016 / max(s, 1e-4)); vec2 e = position.xy;
+        if (kind > 1.5 && kind < 4.5) { vec3 v = (viewMatrix * vec4(b.xyz, 0.)).xyz; vec2 d = v.xy; float l = length(d), far = min(l * .015, .3); d = l > .01 ? d / l : vec2(0., 1.); q.xy += d * e.y * (px + far) + vec2(-d.y, d.x) * e.x * px; } else q.xy += e * px * (kind > 4.5 && kind < 5.5 ? 5. : 1.);
+        vP = p; gl_Position = projectionMatrix * q; vK.y *= min(1., s / px * 1.6); if (kind > 4.5 && kind < 5.5) vK.y *= smoothstep(1.5, 6., -q.z); /* never one right in the lens */
+      }
+      if (s <= 0.) gl_Position = vec4(2., 2., 2., 1.);
+    }`,
+  fragmentShader: `varying vec2 u; varying vec3 vP, vN, vC; varying vec2 vK; ${AIRLIB} ${LAMPLIB}
+    void main() {
+      float k = vK.x, show = vK.y, a = show; vec3 e = normalize(vP - cameraPosition), sun = uSun * townAt(vP, vec3(0., 1., 0.)).x; vec3 li = uAmb + sun * (.2 + .55 * abs(dot(normalize(vN), uAt)) + .5 * pow(max(dot(e, uAt), 0.), 4.)); if (uGlow > 0.) li += lampsOn(vP, vec3(0., 1., 0.)) * uGlow; vec3 c = vC * li;
+      if (k < .5) { if (abs(u.x) > (1. - u.y * u.y) * (1. + .3 * u.y)) discard; c *= .82 + .3 * smoothstep(.0, .12, abs(u.x)); }
+      else if (k < 1.5) { if (dot(u, u) > 1.) discard; }
+      else if (k < 2.5) { float r = dot(u, u); if (r > 1.) discard; a *= .75 * (1. - r * .5); c = (envAt(reflect(e, normalize(vec3(u.x, 1., u.y))), .1) * .5 + li * vec3(.5, .62, .6) * .5); }
+      else if (k < 3.5) { float r = dot(u, u); if (r > 1.) discard; r = 1. - r; c = mix(vec3(3.5, .5, .06), vec3(9., 5., 1.9), show) * r * show; a = 0.; }
+      else if (k < 4.5) { float r = dot(u, u); if (r > 1.) discard; c = vec3(4.5, 1.1, .18) * (1. - r) * show; a = 0.; }
+      else if (k < 5.5) { float r = length(u); if (r > 1.) discard; r = 1. - r; c = vec3(.8, 1.05, .2) * (6. * smoothstep(.74, .92, r) + .3 * r * r) * show; a = 0.; }
+      else if (k < 6.5) { float r = dot(u, u); if (r > 1.) discard; c = (sun * (uRoom > .5 ? .8 : .1 + 2.2 * pow(max(dot(e, uAt), 0.), 6.)) + uAmb * .12) * (1. - r) * show * .5; a = 0.; }
+      else if (k < 7.5) { vec2 q = abs(u); float rim = smoothstep(.9, .86, max(q.x, q.y * 1.02)); c *= .74 + .26 * rim; c *= 1. - .3 * smoothstep(.42, .3, length(u * vec2(1.5, 1.))) * smoothstep(.1, .2, length(u * vec2(1.5, 1.))); }
+      gl_FragColor = vec4(develop(k > 2.5 && k < 6.5 ? c : airOn(c, vP)) * (k > 2.5 && k < 6.5 ? 1. : a), a);
+    }` });
 class Swarm {
   /* n: how many at most. floor(x, z): how high the ground is there */
   constructor(n, floor) {
     const f = k => new Float32Array(n * (k || 1)); this.n = n; this.use = n; this.floor = floor; this.i = 0; this.live = 0; Object.assign(this, { x: f(), y: f(), z: f(), vx: f(), vy: f(), vz: f(), life: f(), age: f(), s: f(), ph: f(), fy: f(), seed: f(), kind: new Uint8Array(n), rest: new Uint8Array(n), home: new Uint8Array(n) }); this.clock = 0; this.tick = 0; this.count = 0;
     const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2]); const a = k => { const q = new THREE.InstancedBufferAttribute(f(4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); return q; }; this.A = a('a'); this.B = a('b'); this.C = a('c'); g.instanceCount = 0;
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: Object.assign(airUniforms(), lampUniforms()),
-      vertexShader: `attribute vec4 a, b, c; varying vec2 u; varying vec3 vP, vN, vC; varying vec2 vK;
-        mat3 turn(vec3 k, float t) { float s = sin(t), q = cos(t), o = 1. - q; return mat3(o * k.x * k.x + q, o * k.x * k.y + k.z * s, o * k.x * k.z - k.y * s, o * k.x * k.y - k.z * s, o * k.y * k.y + q, o * k.y * k.z + k.x * s, o * k.x * k.z + k.y * s, o * k.y * k.z - k.x * s, o * k.z * k.z + q); }
-        void main() {
-          u = position.xy; float kind = floor(c.w), show = fract(c.w) * 1.02, s = a.w; vC = pow(c.rgb, vec3(2.2)); vK = vec2(kind, show); vec3 p = a.xyz; vN = vec3(0., 1., 0.);
-          if (kind < .5 || kind > 6.5) { /* a flat thing, tumbling, or lying on the ground */
-            float lie = step(9., abs(b.w)), seed = b.x * 6.28; mat3 R = lie > .5 ? turn(vec3(0., 1., 0.), seed) * turn(vec3(1., 0., 0.), .16 * sin(seed * 7.)) : turn(normalize(vec3(sin(seed), .35, cos(seed))), b.w * 6.) * turn(vec3(0., 1., 0.), seed * 3.);
-            vec2 k = kind > 7.5 ? vec2(.11, 1.) : kind > 6.5 ? vec2(1.15, .5) : vec2(.62, 1.); vec3 q = vec3(position.x * k.x, kind > 6.5 && kind < 7.5 ? .22 * sin(position.x * 2.4 + b.w * 9.) * (1. - lie * .7) : .12 * position.y * position.y, position.y * k.y) * s; p += R * q; vN = R * vec3(0., 1., 0.); vP = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
-          } else {
-            vec4 q = viewMatrix * vec4(p, 1.); float px = s * max(1., -q.z * .0016 / max(s, 1e-4)); vec2 e = position.xy;
-            if (kind > 1.5 && kind < 4.5) { vec3 v = (viewMatrix * vec4(b.xyz, 0.)).xyz; vec2 d = v.xy; float l = length(d), far = min(l * .015, .3); d = l > .01 ? d / l : vec2(0., 1.); q.xy += d * e.y * (px + far) + vec2(-d.y, d.x) * e.x * px; } else q.xy += e * px * (kind > 4.5 && kind < 5.5 ? 5. : 1.);
-            vP = p; gl_Position = projectionMatrix * q; vK.y *= min(1., s / px * 1.6); if (kind > 4.5 && kind < 5.5) vK.y *= smoothstep(1.5, 6., -q.z); /* never one right in the lens */
-          }
-          if (s <= 0.) gl_Position = vec4(2., 2., 2., 1.);
-        }`,
-      fragmentShader: `varying vec2 u; varying vec3 vP, vN, vC; varying vec2 vK; ${AIRLIB} ${LAMPLIB}
-        void main() {
-          float k = vK.x, show = vK.y, a = show; vec3 e = normalize(vP - cameraPosition), sun = uSun * townAt(vP, vec3(0., 1., 0.)).x; vec3 li = uAmb + sun * (.2 + .55 * abs(dot(normalize(vN), uAt)) + .5 * pow(max(dot(e, uAt), 0.), 4.)); if (uGlow > 0.) li += lampsOn(vP, vec3(0., 1., 0.)) * uGlow; vec3 c = vC * li;
-          if (k < .5) { if (abs(u.x) > (1. - u.y * u.y) * (1. + .3 * u.y)) discard; c *= .82 + .3 * smoothstep(.0, .12, abs(u.x)); }
-          else if (k < 1.5) { if (dot(u, u) > 1.) discard; }
-          else if (k < 2.5) { float r = dot(u, u); if (r > 1.) discard; a *= .75 * (1. - r * .5); c = (envAt(reflect(e, normalize(vec3(u.x, 1., u.y))), .1) * .5 + li * vec3(.5, .62, .6) * .5); }
-          else if (k < 3.5) { float r = dot(u, u); if (r > 1.) discard; r = 1. - r; c = mix(vec3(3.5, .5, .06), vec3(9., 5., 1.9), show) * r * show; a = 0.; }
-          else if (k < 4.5) { float r = dot(u, u); if (r > 1.) discard; c = vec3(4.5, 1.1, .18) * (1. - r) * show; a = 0.; }
-          else if (k < 5.5) { float r = length(u); if (r > 1.) discard; r = 1. - r; c = vec3(.8, 1.05, .2) * (6. * smoothstep(.74, .92, r) + .3 * r * r) * show; a = 0.; }
-          else if (k < 6.5) { float r = dot(u, u); if (r > 1.) discard; c = (sun * (uRoom > .5 ? .8 : .1 + 2.2 * pow(max(dot(e, uAt), 0.), 6.)) + uAmb * .12) * (1. - r) * show * .5; a = 0.; }
-          else if (k < 7.5) { vec2 q = abs(u); float rim = smoothstep(.9, .86, max(q.x, q.y * 1.02)); c *= .74 + .26 * rim; c *= 1. - .3 * smoothstep(.42, .3, length(u * vec2(1.5, 1.))) * smoothstep(.1, .2, length(u * vec2(1.5, 1.))); }
-          gl_FragColor = vec4(develop(k > 2.5 && k < 6.5 ? c : airOn(c, vP)) * (k > 2.5 && k < 6.5 ? 1. : a), a);
-        }` });
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
+    this.mesh = new THREE.Mesh(g, moteMat()); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }
   /* one more, in place of the oldest. home: it belongs to the scenery, and is counted */
   put(kind, x, y, z, vx, vy, vz, s, life, color = 0xffffff, home = 0) {

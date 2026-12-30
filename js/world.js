@@ -300,9 +300,9 @@ const World = {
   hits(x, z, fn) { const c = this.solids.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)); if (c) for (const o of c) if (!o.off) fn(o); if (this.dyn) for (const o of this.dyn) if (!o.off && Math.abs(o.x - x) < 9 && Math.abs(o.z - z) < 9) fn(o); },
 
   /* ---------- terrain mesh ---------- */
+  paint() { this.landMat = pbr({ look: { key: 'land', vcommon: 'attribute vec2 bank; varying vec2 vB;', vertex: 'vB = bank;', common: 'varying vec2 vB; ' + LANDLIB + Ridge.LIB, color: 'fieldOn(vL, vB.x, diffuseColor.rgb, rough, h); float ft = max(length(dFdx(vL.xz)), length(dFdy(vL.xz))); if (vB.y > 0.) ridgeOn(vL, oN, vB.y, ft, diffuseColor.rgb, h);' } }); /* how much of a bank it is, and how much of a hill */ },
   buildTerrain() {
-    const mat = this.landMat = pbr({ look: { key: 'land', vcommon: 'attribute float bank; varying float vB;', vertex: 'vB = bank;', common: 'varying float vB; ' + LANDLIB, color: 'fieldOn(vL, vB, diffuseColor.rgb, rough, h);' } });
-    const S = 200, g = {}; this.tiles = [];
+    const S = 200, g = {}, mat = this.landMat; this.tiles = [];
     const yAt = (x, z) => {
       if (this.inTown(x, z, 6)) return this.inTown(x, z, -9) ? -.6 : -.06; /* under the town, but level with it round the edge */
       if (z < -600 && x > 734) return this.cityD(x, z) > 3 ? CITY.y - 2 : this.land(x, z); /* under the bridge, and under the streets of the city */
@@ -330,7 +330,7 @@ const World = {
       const b0 = P.length / 3; edge.forEach(v => { P.push(P[v * 3], P[v * 3 + 1] - 5, P[v * 3 + 2]); N.push(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]); B.push(B[v]); });
       for (let k = 0; k < edge.length - 1; k++) { const a = edge[k], b = edge[k + 1], c = b0 + k, d = b0 + k + 1; I.push(a, b, c, b, d, c); }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('bank', new THREE.Float32BufferAttribute(B, 1)); geo.setIndex(I);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('bank', new THREE.Float32BufferAttribute(B.flatMap(v => [v, 0]), 2)); geo.setIndex(I);
       const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; this.scene.add(m);
     }
     this.roads.forEach(r => this.paveRoad(r));

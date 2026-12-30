@@ -21,22 +21,23 @@ const Game = {
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; Plants.U.uBreeze.value = this.calm ? .22 : 1; this.load(); if (hot.open) this.open = Math.max(this.open, hot.open); this.tidy(Object.assign({}, hot.album, this.album), Object.assign({}, hot.roam, this.roam));
     const bar = (t, f) => { $('load-t').textContent = t; $('load-b').style.width = Math.round(f * 100) + '%'; }, rest = () => new Promise(r => setTimeout(r, 0));
     let gl = null; try { gl = this.gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); if (!gl.capabilities.isWebGL2) throw 0; } catch (e) { return this.broken('This game needs WebGL 2, and the browser would not start it. Try another browser, or turn on hardware acceleration in its settings.'); }
-    Film.init(gl); gl.debug.checkShaderErrors = false; /* asking about each shader as it is made would make them queue up */
-    gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = 'The graphics driver stopped. Reload the page to carry on; finished parts are saved.'; if (!this.covered) this.broken(this.lost); /* never over a page someone is reading */ });
+    gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; const w = this.world = new THREE.Scene(), air = this.air = new THREE.Scene(); Film.init(gl); Sky.build(gl, w); Shaders.early(gl);
+    $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = 'The graphics driver stopped. Reload the page to carry on; finished parts are saved.'; if (!this.covered) this.broken(this.lost); /* never over a page someone is reading */ });
     await Promise.race([Promise.all(['700 20px Jost', '400 20px Limelight', '800 20px Jost', '600 20px Jost', '400 20px "League Gothic"'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 4500))]);
-    const w = this.world = new THREE.Scene(), air = this.air = new THREE.Scene(); Signs.init(); World.init(w); Rig.cam = new THREE.PerspectiveCamera(58, 1, .4, 9000);
+    Signs.init(); World.init(w); Rig.cam = new THREE.PerspectiveCamera(58, 1, .4, 9000);
     for (const [t, f] of World.build()) { bar(t, f * .8); await rest(); }
-    bar('Counting the drawers', .84); await rest(); Noise.bake(gl); Sky.build(gl, w); await rest(); Puff = new Puffs(260, 0xe9d6a6); air.add(Puff.mesh); Debris.init(w); Motes.init(w); Chase.setup(); await rest(); Roam.setup(); await rest(); bar('Dialing the vault', .92); await rest(); Bank.build(); bar('Starting the Oldsmobile', .94); await rest();
+    bar('Counting the drawers', .84); await rest(); Puff = new Puffs(260, 0xe9d6a6); air.add(Puff.mesh); Debris.init(w); Motes.init(w); Chase.setup(); await rest(); Roam.setup(); await rest(); bar('Dialing the vault', .92); await rest(); Bank.build(); bar('Starting the Oldsmobile', .94); await rest();
     Input.init(); UI.init(); Mirror.init(); this.wire(); Quality.start(); this.resize(); addEventListener('resize', () => this.resize()); await this.warm(f => bar('Starting the Oldsmobile', .94 + .06 * f));
     $('loading').hidden = true; this.title(); this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
     window.claude?.hot?.snapshot?.(() => ({ open: this.open, album: this.album, roam: this.roam }));
   },
-  /* behind the loading bar: hand the graphics card every shader at once, so that it can work on several at a time, and wait until they are done. Then find the picture level that fits, and draw
-     what the game would otherwise stop to prepare in the middle of play: the inside of the bank, the red edge of a hit, and one throwaway press photo */
+  /* behind the loading bar: wait for the last shaders, find the picture level that fits, and draw what the game would otherwise stop to prepare in the middle of play: the inside of the bank, the red
+     edge of a hit, and one throwaway press photo */
   async warm(tell) {
-    const gl = this.gl, g = gl.getContext(), done = g.getExtension('KHR_parallel_shader_compile'); Title.enter(); [[this.world, Rig.cam], [this.air, Rig.cam], [Bank.scene, Bank.cam], [Bank.air, Bank.cam]].forEach(q => gl.compile(...q));
-    if (done) for (let i = 0; i < 500; i++) { const all = gl.info.programs, n = all.filter(p => g.getProgramParameter(p.program, done.COMPLETION_STATUS_KHR)).length; tell(n / all.length); if (n === all.length) break; await new Promise(r => setTimeout(r, 40)); }
-    Sky.step(gl, 0); Quality.gauge(() => this.look(Rig.cam)); Bank.picture(gl); Hurt.k = .01; Hurt.draw(gl); Hurt.k = 0; this.crop().getContext('2d').getImageData(0, 0, 1, 1); },
+    const gl = this.gl; Title.enter(); Hurt.init(); Shaders.ask(gl, [this.world, Rig.cam], [this.air, Rig.cam], [Bank.scene, Bank.cam], [Bank.air, Bank.cam], [Mirror.sc, Mirror.o], [Hurt.sc, Hurt.cam]);
+    for (let i = 0; i < 1500; i++) { const k = Shaders.ready(gl); tell(k); if (k === 1) break; await new Promise(r => setTimeout(r, 15)); } Shaders.fill(gl);
+    Noise.bake(gl); Quality.gauge(() => { Sky.step(gl, 0); this.look(Rig.cam); }); Bank.picture(gl); Hurt.k = .01; Hurt.draw(gl); Hurt.k = 0; this.crop().getContext('2d').getImageData(0, 0, 1, 1);
+  },
   broken(t) { $('loading').hidden = false; $('load-t').textContent = t; $('load-bar').hidden = true; this.state = 'broken'; },
   resize() { const w = innerWidth, h = innerHeight; if (!this.gl) return; Quality.fit(); this.gl.setSize(w, h, false); Film.fit(this.gl.domElement.width, this.gl.domElement.height, Quality.level); Rig.cam.aspect = w / h; Rig.cam.updateProjectionMatrix(); Rig.fov = 0; if (Bank.scene) Bank.resize(); Mirror.place(); UI.place(); this.lifted = -1; if (this.state === 'title') Title.frame(0); if (this.state === 'garage') Roam.preview(0); if (this.state === 'pause' && this.part === 4 && !$('pause').hidden) UI.county($('county')); },
   /* short phones: slide the picture up so the thumbs and the talk do not cover the car */
@@ -155,6 +156,30 @@ const Title = {
   }
 };
 
+/* ================= shaders ================= */
+/* The driver builds these, and on some computers the large ones take it the best part of a second each. So it is asked for all of them first thing, works on as many at a time as it likes, and the world
+   is put together meanwhile. three.js would wait for every single one, because it wants to know what numbers a shader takes: while asking, it hears "none", and gets the right answer when they are finished. */
+const Shaders = {
+  mats: new Set(),
+  ask(gl, ...sets) {
+    const g = gl.getContext(), get = g.getProgramParameter; gl.debug.checkShaderErrors = false; g.getProgramParameter = (p, k) => (k === g.ACTIVE_UNIFORMS ? 0 : get.call(g, p, k));
+    try { sets.forEach(([scene, cam]) => { scene.traverse(o => { if (o.material) this.mats.add(o.material); }); gl.compile(scene, cam); }); } finally { delete g.getProgramParameter; } g.flush();
+  },
+  /* the ones that take longest, on a stage of their own with the same lights as the country and the bank. Whatever is drawn with the same shader later finds it there */
+  early(gl) {
+    const lit = new THREE.Scene(), bare = new THREE.Scene(), sun = new THREE.DirectionalLight(), herd = { isInstancedMesh: true, instanceMatrix: _one, instanceColor: null }, put = (to, m, o) => to.add(Object.assign(new THREE.Mesh(Blit.tri, m), o)); sun.castShadow = true; lit.add(sun, new THREE.HemisphereLight());
+    [City, World, Plants, Meadow, Water, Noise].forEach(q => q.paint()); [City.mat, City.pave, MAT.road].forEach(m => put(lit, m)); put(lit, MAT.vc, herd); put(lit, World.landMat); put(lit, Plants.mat, herd); [Meadow.mat, Signs.paper({ map: new THREE.Texture(), alphaTest: .4 }), Water.mat, moteMat(), Sky.dome.material].forEach(m => put(lit, m));
+    [THREE.BackSide, THREE.DoubleSide].forEach(side => { [{}, herd].forEach(o => put(lit, new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side }), o)); put(lit, plain({ clear: true, side })); }); /* what casts a shadow, and markers */
+    put(bare, puffMat(), Object.assign({}, herd, { instanceColor: _one })); [Noise.mat, Sky.march, Sky.envMat, ...Film.shaders()].forEach(m => put(bare, m)); this.ask(gl, [lit, Blit.cam], [bare, Blit.cam]);
+  },
+  /* how many are finished, from 0 to 1 */
+  ready(gl) { const g = gl.getContext(), x = g.getExtension('KHR_parallel_shader_compile'), all = gl.info.programs; return x ? all.filter(p => g.getProgramParameter(p.program, x.COMPLETION_STATUS_KHR)).length / all.length : 1; },
+  fill(gl) {
+    const g = gl.getContext(); let U; gl.info.programs.forEach(p => { const u = p.getUniforms(); U = u.constructor; if (!u.seq.length) Object.assign(u, new U(g, p.program)); });
+    this.mats.forEach(m => { const k = gl.properties.get(m); if (k.currentProgram) k.uniformsList = U.seqWithValue(k.currentProgram.getUniforms().seq, k.uniforms); }); this.mats.clear();
+  }
+};
+
 /* ================= picture quality: starts high, steps down if frames run long ================= */
 const Quality = {
   level: 3, best: 3, from: 3, goal: 1 / 43, lock: false, sum: 0, n: 0, worst: 0, slow: 0, was: 0, rest: 2, st: '', fine: false, fails: [0, 0, 0, 0],
@@ -163,15 +188,16 @@ const Quality = {
   start() { if (matchMedia('(pointer: coarse)').matches) this.level = this.best = 2; this.choose(); },
   /* what the player asked for in the pause menu: all of it, as little as possible, or whatever this machine can carry */
   choose() { const p = Game.picture; if (p !== 'auto' && !this.lock) this.own = this.level; this.lock = p !== 'auto'; this.set(p === 'best' ? this.best : p === 'fast' ? 0 : this.own ?? this.level); },
-  /* behind the loading bar: draw the first view a few times at the second lowest level, wait for the graphics card to finish each one, and begin at the level that fits */
+  /* behind the loading bar: draw the first view at the second lowest level, over and over for up to half a second, wait for the graphics card to finish each one, and begin at the level that fits.
+     The quickest one counts: a card that was asleep is three times as slow at first */
   gauge(draw) {
     if (this.lock) { draw(); return; } const g = Game.gl.getContext(), dot = new Uint8Array(4), time = () => { const t = performance.now(); World.tick = 0; draw(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, dot); return performance.now() - t; };
-    this.level = 1; this.apply(); time(); const a = []; while (a.length < 4 && a.reduce((s, v) => s + v, 0) < 500) a.push(time()); const ms = this.took = Math.min(...a); const l = Math.min(this.best, ms < 5 ? 3 : ms < 10 ? 2 : ms < 45 ? 1 : 0); if (l !== 1) { this.level = l; this.apply(); time(); }
+    this.level = 1; this.apply(); time(); let ms = 1e4, all = 0; for (let i = 0; i < 50 && all < 500 && ms > 4 && !(i > 2 && ms > 60); i++) { const t = time(); all += t; ms = Math.min(ms, t); } this.took = ms; const l = Math.min(this.best, ms < 5 ? 3 : ms < 10 ? 2 : ms < 45 ? 1 : 0); if (l !== 1) { this.level = l; this.apply(); time(); }
   },
   set(l) { this.level = clamp(l, 0, this.best); this.sum = this.n = this.worst = this.slow = 0; this.fine = false; this.rest = 1.5; this.apply(); },
   apply() {
     const gl = Game.gl, l = this.level; this.fit(); gl.setSize(innerWidth, innerHeight, false); const size = [1024, 1024, 2048, 2048][l];
-    [World.sun, Bank.sun].forEach(s => { if (!s) return; if (s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } } }); World.reach = [800, 1200, 1700, 2300][l]; Motes.size(l); AIR.fine.value = l > 0 ? 1 : 0; Film.fit(gl.domElement.width, gl.domElement.height, l); Sky.size(...[[256, 64, 16], [768, 192, 26], [1024, 256, 36], [1536, 384, 48]][l]); World.sun.castShadow = l > 0; World.tick = 0; Mirror.on = l >= 2; Mirror.place();
+    [World.sun, Bank.sun].forEach(s => { if (!s) return; if (s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } } }); World.reach = [800, 1200, 1700, 2300][l]; Motes.size(l); AIR.fine.value = l > 0 ? 1 : 0; Film.fit(gl.domElement.width, gl.domElement.height, l); Sky.size(...[[256, 64, 16], [768, 192, 26], [1024, 256, 36], [1536, 384, 48]][l]); World.sun.shadow.autoUpdate = l > 0; World.tick = 0; Mirror.on = l >= 2; Mirror.place();
   },
   fit() { Game.gl.setPixelRatio(Math.min(devicePixelRatio || 1, this.FINE[this.level], Math.sqrt(this.DOTS[this.level] / Math.max(1, innerWidth * innerHeight)))); },
   /* average the frame time without its longest frame, so one hitch costs nothing, and step down if it runs long */
@@ -209,13 +235,12 @@ const Mirror = {
 const Hurt = {
   k: 0,
   /* part of the picture and not of the page: as a page layer, its first showing held up the chase for a tenth of a second */
+  init() {
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { k: { value: 0 }, c: { value: new THREE.Color(PAL.barn) } }, vertexShader: 'varying vec2 v; void main() { v = position.xy; gl_Position = vec4(v, 0., 1.); }', fragmentShader: 'varying vec2 v; uniform float k; uniform vec3 c; void main() { gl_FragColor = vec4(c, k * clamp((length(v) * .70711 - .52) / .78, 0., 1.)); }' });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.sc = new THREE.Scene(); this.sc.add(q); this.cam = new THREE.Camera();
+  },
   draw(gl) {
-    if (this.k <= 0) return;
-    if (!this.m) {
-      this.m = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { k: { value: 0 }, c: { value: new THREE.Color(PAL.barn) } }, vertexShader: 'varying vec2 v; void main() { v = position.xy; gl_Position = vec4(v, 0., 1.); }', fragmentShader: 'varying vec2 v; uniform float k; uniform vec3 c; void main() { gl_FragColor = vec4(c, k * clamp((length(v) * .70711 - .52) / .78, 0., 1.)); }' });
-      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.sc = new THREE.Scene(); this.sc.add(q); this.cam = new THREE.Camera();
-    }
-    this.m.uniforms.k.value = this.k; gl.autoClear = false; gl.render(this.sc, this.cam); gl.autoClear = true;
+    if (this.k <= 0) return; this.m.uniforms.k.value = this.k; gl.autoClear = false; gl.render(this.sc, this.cam); gl.autoClear = true;
   }
 };
 

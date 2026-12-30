@@ -298,7 +298,7 @@ function makeCar(kind, crew = [], over = {}) {
   body.add(b.mesh()); root.add(body);
   if (k.plate) { const s = new SignBatch(), r = PLATES[k.plate] || (PLATES[k.plate] = Signs.text(k.plate, { w: 168, h: 84, bg: PAL.bone, fg: PAL.ink, fit: .66 })); s.add(r, -.52, .645, -2.524, .34, .17, Math.PI); body.add(s.mesh()); }
   const g = wheelGeo(k), wheels = [[1, k.wf], [-1, k.wf], [1, k.wr], [-1, k.wr]].map(([s, z]) => {
-    const piv = new THREE.Group(), m = new THREE.Mesh(g, MAT.vc); m.castShadow = true; m.receiveShadow = true;
+    const piv = new THREE.Group(), m = lone(g); m.castShadow = true; m.receiveShadow = true;
     piv.position.set(s * k.track, k.r, z); piv.add(m); root.add(piv); return { piv, m };
   });
   return { root, body, wheels, k, kind };

@@ -60,9 +60,9 @@ const Water = {
       vec2 q = vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8), a = slopes(p / 58., log2(max(1., px / .9))).xy, b = slopes(q / 17.3 + .37, log2(max(1., px / .27))).xy, c = slopes(p.yx / 5.1 + .11, log2(max(1., px / .08))).yx;
       return a + vec2(b.x * .8 + b.y * .6, b.y * .8 - b.x * .6) * .5 + c * .3;
     }`,
-  init() {
-    Waves.init(); const U = this.U; this.show(1);
-    this.mat = new THREE.ShaderMaterial({ uniforms: Object.assign(airUniforms(U), lampUniforms()),
+  init() { Waves.init(); this.show(1); },
+  paint() {
+    const U = this.U; this.mat = new THREE.ShaderMaterial({ uniforms: Object.assign(airUniforms(U), lampUniforms()),
       vertexShader: `attribute vec2 k; uniform sampler2D uWave0, uWave1; uniform vec4 uWaveK; varying vec3 w; varying vec3 s; void main() { vec3 p = position; vec4 d = mix(textureLod(uWave0, p.xz / 58., 0.), textureLod(uWave1, p.xz / 58., 0.), uWaveK.x) * k.y; s = vec3(k.x + d.y, d.y, k.y); p += d.xyz; w = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
       fragmentShader: `varying vec3 w; varying vec3 s; ${AIRLIB} ${LAMPLIB} ${this.LIB}
         void main() {
@@ -73,7 +73,7 @@ const Water = {
           vec3 body = mix(deep, bed, t) * sky + vec3(.02, .1, .085) * uSun * smoothstep(-.05, .5, s.y) * s.z * (.25 + .75 * pow(max(0., dot(-e, uAt)), 3.));
           vec3 col = body * (1. - F) + envAt(r, .04 + lod * .1) * F;
           /* the sun on the water: thousands of small mirrors near by, one long path far away */
-          vec3 h = normalize(e + uAt); float a = mix(.045, .2, lod); a *= a; float nh = max(dot(n, h), 0.), q = nh * nh * (a * a - 1.) + 1., spec = a * a / (3.14159 * q * q) * (.02 + .98 * pow(1. - max(dot(h, e), 0.), 5.)) * .25 / max(.12, dot(n, e)); col += uSun * min(spec, 40.) * smoothstep(0., .04, uAt.y);
+          vec3 h = normalize(e + uAt); float a = mix(.045, .2, lod); a *= a; float nh = max(dot(n, h), 0.), q = nh * nh * (a * a - 1.) + 1., spec = a * a / (3.14159 * q * q) * (.02 + .98 * pow(1. - max(dot(h, e), 0.), 5.)) * .25 / max(.12, dot(n, e)); col += uSun * min(spec, mix(40., 3., lod)) * smoothstep(0., .04, uAt.y);
           if (uGlow > 0.) col += lampsOn(w, vec3(0., 1., 0.)) * uGlow * .08;
           /* foam: where crests fold over, and along the edge */
           float f = creek ? 0. : slopes(w.xz / 58., 0.).z * s.z, lace = vn2(w.xz * 2.3 + g * 2.) * .6 + vn2(w.xz * 7.1 - g * 3.) * .4, edge = smoothstep(creek ? .22 : .6, .0, s.x - .12 * sin(uTime * .9 + vn2(w.xz * .12) * 9.)); f = max(f * smoothstep(.3, .7, lace), edge * smoothstep(.42, .62, lace + edge * .22)) * (1. - lod); col = mix(col, vec3(.72, .74, .7) * (uAmb + uSun * max(uAt.y, .05) * .8), f * .8);

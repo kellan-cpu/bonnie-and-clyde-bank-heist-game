@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Bonnie and Clyde 1934, timed</title>
+<style>html,body{margin:0;background:#fff}#game{position:fixed;left:0;top:0;width:100vw;height:100vh;border:0}#hold{display:none}pre{font:13px/1.45 Consolas,monospace;margin:8px}</style></head>
+<body><pre id="out"></pre><div id="pics"></div><iframe id="hold"></iframe><iframe id="game" src="../index.html"></iframe>
+<script>
+/* Plays the game on this computer's own graphics card and writes down how fast it goes. The other tests draw with the processor, which says nothing about that.
+   A page opened from a file may not look into another one unless Chrome is started with --allow-file-access-from-files. When it has finished, the results are the text of this page.
+   real.html#start      how long the start takes, and when each shader was finished
+   real.html#tour,2     every place for 2 seconds, at the level the game picks and at the best one, then every level and how long the change to it takes, with small pictures
+   real.html#live,330   the whole game at its own speed, for at most 330 seconds, and every frame that took over 34 ms */
+const $ = i => document.getElementById(i), say = t => { $('out').textContent += t + '\n'; }, wait = ms => new Promise(r => setTimeout(r, ms)), T0 = performance.now(), sec = () => ((performance.now() - T0) / 1000).toFixed(2);
+const hold = $('hold').contentDocument; hold.open(); /* this page counts as still loading until it is closed, so a browser that is asked for its text waits */
+const [mode, secs] = decodeURIComponent(location.hash.slice(1) || 'tour,2').split(','), W = $('game').contentWindow, run = c => W.eval(c), shots = [], troubles = [];
+const press = id => W.document.getElementById(id).click(), key = (type, code) => W.dispatchEvent(new W.KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
+const script = src => new Promise((ok, no) => { const s = W.document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('no ' + src)); W.document.head.append(s); });
+const picture = label => { run('World.tick = 0; Game.draw()'); const v = W.document.getElementById('view'), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 950; c.height = Math.round(950 * v.height / v.width); g.drawImage(v, 0, 0, c.width, c.height); label += ', level ' + run('Quality.level'); g.font = '15px sans-serif'; g.fillStyle = '#000'; g.fillRect(0, 0, g.measureText(label).width + 16, 25); g.fillStyle = '#fff'; g.fillText(label, 8, 17); shots.push(c); };
+const sheets = () => { for (let i = 0; i < shots.length; i += 6) { const a = shots.slice(i, i + 6), h = a[0].height + 4, s = document.createElement('canvas'), g = s.getContext('2d'); s.width = 1904; s.height = h * Math.ceil(a.length / 2); a.forEach((c, j) => g.drawImage(c, j % 2 * 954, (j >> 1) * h)); const m = new Image(); m.id = 's' + (i / 6 + 1); m.src = s.toDataURL('image/jpeg', .9); $('pics').append('\n', m); } $('pics').append('\n'); };
+
+/* the start, step by step, and when each shader was asked for and finished */
+const start = async () => {
+  const steps = [], P = new Map(); let state = '', was = '', g = null, x = null;
+  while (performance.now() - T0 < 150000 && state !== 'title' && state !== 'broken') {
+    await wait(10); if (W.document && W.location.href !== 'about:blank' && !W.watched) { W.watched = true; W.addEventListener('error', e => troubles.push(e.message)); W.addEventListener('unhandledrejection', e => troubles.push(String(e.reason))); }
+    try { const t = W.document.getElementById('load-t').textContent; if (t !== was) { steps.push(sec() + ' ' + t); was = t; } state = run('Game.state'); const gl = run('Game.gl'); if (!gl) continue; if (!g) { g = gl.getContext(); x = g.getExtension('KHR_parallel_shader_compile'); }
+      gl.info.programs.forEach(p => { let q = P.get(p.id); if (!q) P.set(p.id, q = { asked: +sec(), done: 0, name: p.name + ' ' + (p.cacheKey.match(/pbr\w*|plain\d/) || [''])[0] }); if (!q.done && x && g.getProgramParameter(p.program, x.COMPLETION_STATUS_KHR)) q.done = +sec(); }); } catch (e) { /* not there yet */ }
+  }
+  say(`${state} after ${sec()} s: ${steps.join(' | ')}`); const L = [...P.values()], end = Math.max(...L.map(q => q.done)); say(`${L.length} shaders, asked for from ${Math.min(...L.map(q => q.asked))} to ${Math.max(...L.map(q => q.asked))} s; ${x ? 'the last one finished at ' + end + ' s' : 'this browser does not say when each is finished'}`); if (mode === 'start' && x) L.filter(q => q.done > end - 1).forEach(q => say(`   ${q.name}: ${q.asked} to ${q.done} s`));
+  say(`one picture took ${run('Quality.took && Quality.took.toFixed(1)')} ms, so the game begins at level ${run('Quality.level')}`); if (state !== 'title') throw new Error('the game did not start: ' + W.document.body.innerText.slice(0, 200));
+};
+
+const PLACES = [['lake road, morning', 'morning', 'lake', 14], ['bridge, morning', 'morning', 'bridge', 14], ['city street, morning', 'morning', 'street', 8], ['city avenue, morning', 'morning', 'avenue', 8], ['timber, morning', 'morning', 'timber', 8], ['creek, morning', 'morning', 'creek', 18], ['lake road, evening', 'evening', 'lake', 14], ['highway west, evening', 'evening', 'west', 12],
+  ['city street, evening', 'evening', 'street', 8], ['city street, night', 'night', 'street', 8], ['bridge, night', 'night', 'bridge', 14], ['country road, night', 'night', 'country', 14], ['Division Street, night', 'night', 'division', 6]];
+const free = q => run(`Real.free('${q[1]}', '${q[2]}', ${q[3]})`), pick = p => run(`Game.picture = '${p}'; Quality.choose()`);
+const tour = async R => {
+  const S = +secs || 2; say('--- at the level the game picks by itself');
+  for (const m of Object.keys(R.go)) {
+    say(await R.scene(m, S)); if (m !== 'front page') picture(m);
+    if (m === 'title') { press('b-start'); await wait(300); press('b-card'); await wait(200); key('keydown', 'ArrowUp'); await wait(2500); const v = Math.round(run('PARTS[1].car.speed') * 2.237); key('keyup', 'ArrowUp'); key('keydown', 'Escape'); key('keyup', 'Escape'); await wait(300); const p = !W.document.getElementById('pause').hidden; press('b-resume'); await wait(200); say(`keys: 2.5 s of gas gives ${v} mph; Esc pauses: ${p}; plays on after: ${run('Game.state') === 'play'}`); }
+  }
+  for (const i of [0, 2, 4, 9]) { free(PLACES[i]); say(await R.live(PLACES[i][0], S)); }
+  say('--- at the best level'); pick('best'); for (const q of PLACES) { free(q); say(await R.live(q[0], S)); picture(q[0]); }
+  say('--- every level, and how long the change to it takes'); for (const i of [2, 4]) for (const l of [0, 1, 2, 3, 0, 3]) { free(PLACES[i]); const ms = R.level(l); say(await R.live(PLACES[i][0], 1) + '  change ' + ms + ' ms'); }
+  pick('auto');
+};
+/* the whole game in one sitting */
+const live = async R => {
+  const slow = [], per = {}, levels = [], limit = (+secs || 330) * 1000; let last = 0, t1 = 0; press('b-start'); await wait(900); press('b-card'); R.ride();
+  await new Promise(done => { let part = 1, two = 0, seen = 0; const step = t => {
+    if (!t1) t1 = last = t; const d = t - last, q = R.where(), k = 'part ' + q.part + ' ' + q.state, r = per[k] || (per[k] = { n: 0, sum: 0, late: 0, long: 0, worst: 0 }), at = ((t - t1) / 1000).toFixed(1); last = t; if (!levels.length || levels[levels.length - 1][1] !== q.level) levels.push([at + ' s', q.level]);
+    if (d > 0) { r.n++; r.sum += d; if (d > 20) r.late++; if (d > 34) { r.long++; slow.push(`${at.padStart(6)} s  ${d.toFixed(0).padStart(4)} ms  ${k.padEnd(14)} at ${q.x}, ${q.z}`); } r.worst = Math.max(r.worst, d); }
+    if (q.part === 2 && q.state === 'card' && !two) two = t; if (two && t - two > 1500 && q.state === 'card' && q.part === 2) { two = Infinity; press('b-card'); R.rob(); } if (q.part === 3 && part !== 3) { part = 3; R.flee(); } if (q.state === 'results' && !seen) seen = t;
+    if (t - t1 > limit || q.state === 'fail' || (seen && t - seen > 1500)) return done(); requestAnimationFrame(step); }; requestAnimationFrame(step); });
+  say(`played for ${Math.round((last - t1) / 1000)} s; picture level over time ${JSON.stringify(levels)}`); Object.entries(per).forEach(([k, r]) => say(`${k.padEnd(16)} ${(r.sum / 1000).toFixed(0).padStart(4)} s  ${(1000 * r.n / r.sum).toFixed(1).padStart(6)} fps  over 20 ms: ${String(r.late).padStart(4)}  over 34 ms: ${String(r.long).padStart(3)}  worst ${r.worst.toFixed(0)} ms`));
+  say('every frame over 34 ms: ' + slow.length); slow.slice(0, 70).forEach(say); say('at the end: ' + JSON.stringify(R.where()) + ', take ' + run('Game.carry.take'));
+};
+(async () => { try {
+  await start(); if (mode !== 'start') { await wait(1200); for (const f of ['bot', 'bankbot', 'real']) await script('tests/lib/' + f + '.js'); const R = run('Real'); say(JSON.stringify(R.begin())); await (mode === 'live' ? live : tour)(R); say(R.done()); } say('errors: ' + (troubles.join(' | ') || 'none') + '; took ' + sec() + ' s');
+} catch (e) { say('STOPPED: ' + e.message + ' ' + (e.stack || '').slice(0, 300)); }
+$('game').remove(); sheets(); hold.close(); })();
+</script></body></html>

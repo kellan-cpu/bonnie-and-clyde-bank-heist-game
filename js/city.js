@@ -21,10 +21,15 @@ const City = {
   /* something this high stands here */
   raise(x, z, w, d, h) { const n = this.N, S = this.S, f = (v, o) => clamp(Math.round((v - o) / S - .5), 0, n), H = this.H; for (let j = f(z - d / 2, this.Z); j < f(z + d / 2, this.Z); j++) for (let i = f(x - w / 2, this.X); i < f(x + w / 2, this.X); i++) if (H[j * n + i] < h) H[j * n + i] = h; },
 
+  paint() {
+    /* walls and ground have a shader each: together they are the longest thing in the game to build, and two can be built at the same time */
+    this.mat = pbr({ vertexColors: true, look: { key: 'city', dry: true, wall: true, common: this.LIB, color: 'cityOn(vO, oN, diffuseColor.rgb, rough, h);', lit: 'reflectedLight.indirectDiffuse += cityLit;' } });
+    this.pave = pbr({ vertexColors: true, look: { key: 'street', common: this.GROUND, color: 'if (oN.y > .9) groundOn(vO, diffuseColor.rgb, rough, h, wet); else diffuseColor.rgb *= .8 + .3 * vn2(vO.xz * .9 + vO.y);' } });
+  },
   build(scene) {
-    const r = rng(1931), b = new Batch(), C = CITY, K = C.y + C.kerb, S = h => made('stone', h), B = h => made('brick', h);
+    const r = rng(1931), b = new Batch(), floor = new Batch(), C = CITY, K = C.y + C.kerb, S = h => made('stone', h), B = h => made('brick', h);
     const LIME = [0xd8cdb4, 0xcabfa6, 0xe0d6c0, 0xbfb49c, 0xc9b48e], CLAY = [0xa4573a, 0x8a4630, 0xb57a52, 0xc39a6c, 0x7a4636], ROOF = 0x54524c;
-    b.box((C.x0 + C.x1) / 2, C.y - 3, (C.z0 + C.z1) / 2, C.x1 - C.x0, 3, C.z1 - C.z0, S(0x8c877c));
+    floor.box((C.x0 + C.x1) / 2, C.y - 3, (C.z0 + C.z1) / 2, C.x1 - C.x0, 3, C.z1 - C.z0, S(0x8c877c)); b.box((C.x0 + C.x1) / 2, C.y - 3.3, (C.z0 + C.z1) / 2, C.x1 - C.x0 + .06, 3, C.z1 - C.z0 + .06, S(0x8c877c)); /* the second one is the wall of the quay under it */
     /* a stepped tower: base, shaft, two or three setbacks, and something on top */
     const tower = (x, z, w, d, H, c, t) => {
       let y = K, k = 1; const n = H > 105 ? 4 : H > 58 ? 3 : 2, cuts = [.3 + r() * .16, .62 + r() * .12, .84 + r() * .06, 1], trim = shade(c, .16);
@@ -38,11 +43,10 @@ const City = {
     const front = (x, z, w, d, H) => { const [u, v] = block; [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([p, q]) => { const e = p ? (x - u) * p + w / 2 - C.bw / 2 : (z - v) * q + d / 2 - C.bd / 2; if (Math.abs(e) < .6) this.fronts.push({ x: x + p * w / 2, z: z + q * d / 2, p, q, len: p ? d : w, H }); }); };
     const lots = (x, z, w, d, deep) => { if (deep && (w > 46 || (w > 24 && r() < .8)) && w >= d * .7) { const k = .4 + r() * .2; lots(x - w / 2 + w * k / 2, z, w * k, d, deep - 1); lots(x + w / 2 - w * (1 - k) / 2, z, w * (1 - k), d, deep - 1); return; } if (deep && d > 40) { const k = .42 + r() * .16; lots(x, z - d / 2 + d * k / 2, w, d * k, deep - 1); lots(x, z + d / 2 - d * (1 - k) / 2, w, d * (1 - k), deep - 1); return; }
       const m = Math.hypot(x - C.cx, (z - C.cz) * 1.1), core = Math.exp(-Math.pow(m / 235, 2)), mid = Math.exp(-Math.pow(m / 430, 2)), u = r(), H = 9 + 13 * r() + mid * 34 * r() + core * (34 + 148 * Math.pow(u, 1.5)), c = core > .25 && r() < .72 ? S(pick(r, LIME)) : B(pick(r, CLAY)), tall = H > 46 && Math.min(w, d) > 15; tall ? tower(x, z, w - .6, d - .6, H, c, r()) : low(x, z, w - .4, d - .4, Math.min(H, 44), c); front(x, z, w - .5, d - .5, tall ? H : Math.min(H, 44)); };
-    const is = ([x, z], [u, v]) => x === u && z === v; for (const q of this.blocks) { const [u, v] = block = q; b.box(u, C.y, v, C.bw + 5, C.kerb, C.bd + 5, S(0xbdb6a4)); if (is(q, C.park)) b.box(u, C.y, v, C.bw, C.kerb + .05, C.bd, PAL.moss); else if (is(q, C.heart)) this.great(b, u, v, S); else { lots(u, v, C.bw, C.bd, 3); World.wall(u, v, C.bw - .5, C.bd - .5); } }
+    const is = ([x, z], [u, v]) => x === u && z === v; for (const q of this.blocks) { const [u, v] = block = q; floor.box(u, C.y, v, C.bw + 5, C.kerb, C.bd + 5, S(0xbdb6a4)); if (is(q, C.park)) b.box(u, C.y, v, C.bw, C.kerb + .05, C.bd, PAL.moss); else if (is(q, C.heart)) this.great(b, u, v, S); else { lots(u, v, C.bw, C.bd, 3); World.wall(u, v, C.bw - .5, C.bd - .5); } }
     /* the waterfront: a stone quay, piers with sheds, and a grain dock */
     for (let i = 0; i < 9; i++) { const z = C.z1 - 70 - i * 98, x = 1236 + 40 * Math.sin(z * .009 + .4); b.box(x + 38, LAKE_Y - 6, z, 8, 9.4, 98, S(0x9a9384)); if (i % 2) { const l = 74 + r() * 40; b.box(x + 34 - l / 2, LAKE_Y + 1.5, z, l, 1, 17, made('wood', 0x7a6248)); for (let k = 0; k < l; k += 9) [-7, 7].forEach(q => b.cyl(x + 34 - k, LAKE_Y - 8, z + q, .35, 9.6, made('wood', 0x4a3a2a), 5)); b.box(x + 38 - l / 2, LAKE_Y + 2.5, z, l * .72, 6.5, 12, B(pick(r, CLAY))); b.gable(x + 38 - l / 2, LAKE_Y + 9, z, l * .74, 3, 13, made('shingle', 0x59606a)); } }
-    this.mat = pbr({ vertexColors: true, look: { key: 'city', common: this.LIB, color: 'cityOn(vO, oN, diffuseColor.rgb, rough, h, wet);', lit: 'reflectedLight.indirectDiffuse += cityLit;' } });
-    const m = b.mesh(this.mat, false); m.receiveShadow = true; scene.add(m); this.span(scene); this.soften(); Streets.build(scene);
+    [b.mesh(this.mat, false), floor.mesh(this.pave, false)].forEach(m => { m.receiveShadow = true; scene.add(m); }); this.span(scene); this.soften(); Streets.build(scene);
     this.tops.sort((a, b) => b[1] - a[1]).slice(0, 7).forEach(([x, y, z]) => Glow.lamp(x, y, z, 2.6, 0xff4a30)); /* a red lamp on the tallest, for airplanes */ for (let i = 0; i < 9; i++) Glow.lamp(1262 + 40 * Math.sin((C.z1 - 70 - i * 98) * .009 + .4), 6, C.z1 - 70 - i * 98, 5);
   },
   /* the tallest one, where everybody meets, with a square of its own */
@@ -104,6 +108,25 @@ const City = {
   },
 
   /* ================= the paint: streets, walks, shops with rooms behind the glass, and windows ================= */
+  GROUND: `
+  void groundOn(vec3 p, inout vec3 c, inout float rough, inout float h, inout float wet) {
+    bool low = p.y < ${(CITY.y + .08).toFixed(2)}; vec4 k = cellAt(p.xz); float px = max(length(dFdx(p.xz)), length(dFdy(p.xz))), n1 = vn2(p.xz * .15 + 3.7), n2 = vn2(p.xz * .71), n3 = vn2(p.xz * 3.3), n4 = vn2(p.xz * 11.), n5 = vn2(p.xz * 25.); /* five grains, from puddle to pebble, have to do for everything */
+    if (!low || abs(k.x) < 46.5 && abs(k.y) < 35.5) { /* paving stones, with granite at the edge */
+      vec2 q = p.xz / 1.45, f = abs(fract(q) - .5); float near = 1. - smoothstep(.02, .14, px), joint = smoothstep(.5 - .012 - px * .5, .5 - .003, max(f.x, f.y)) * near, e = max(abs(k.x) - 46.18, abs(k.y) - 35.18);
+      c = e > 0. && e < .4 ? vec3(.45, .43, .39) * (.9 + .2 * n3) : vec3(.37, .34, .285) * (.65 + .18 * r21(floor(q)) + .22 * n2 + .12 * (n3 - .5) * near + .06); c *= 1. - .42 * joint; h = -.005 * joint + .0015 * near * n5; rough = .84; return;
+    }
+    /* the street. o: out from its middle, u: from the middle of the next crossing, s: along it */
+    vec2 a = vec2(53., 42.) - abs(k.xy); bool ns = a.x < a.y; float o = ns ? a.x : a.y, u = ns ? a.y : a.x, s = ns ? p.z : p.x, near = 1. - smoothstep(.015, .11, px), far = 1. - smoothstep(.25, 1.4, px), lane = abs(o - 2.4), rut = (lane - .72) * 3.2;
+    c = vec3(.2, .188, .17) * (.72 + .34 * n1 + .2 * n3 + .16 * (n4 - .5) * near); if (u > 6.5) c *= 1. + .17 * exp(-rut * rut) - .22 * exp(-lane * lane * 5.);
+    c *= 1. - .24 * step(.9, r21(floor(vec2(o * .31 + 40., s * .17)))); c *= 1. - .45 * near * smoothstep(.014, .004, abs(vn2(p.xz * 1.1 + 5.) + .12 * n4 - .56)) * smoothstep(.48, .36, n1); /* patches, and cracks here and there */ c *= 1. - .3 * near * smoothstep(.05, .02, abs(abs(fract(s / 7.3 + .1 * n2) - .5) * 7.3 - 3.6)); /* and seams of tar */ h = (.004 * n3 + .003 * n5) * near; rough = .9;
+    /* paint: a line down the middle, and where people cross */
+    float w = px * .6 + .01, line = (1. - smoothstep(.07, .07 + w, o)) * step(11.6, u) * (u < 23. ? 1. : step(fract(s / 9.), .4)); if (o < 6.2) line = max(line, 1. - smoothstep(.1, .1 + w, min(abs(u - 8.1), abs(u - 10.9)))); c = mix(c, vec3(.6, .57, .48), line * smoothstep(0., .33, n3) * .8 * far);
+    /* a manhole in some of them */
+    float r = length(vec2((ns ? k.x : k.y) > 0. ? o - 1.2 : 9., abs(u - 21.))); if (r < .42 && r21(k.zw + (ns ? 3. : 7.)) < .6) { c = vec3(.07, .066, .06); rough = .5; h = .012 * step(.5, fract(r * 13.)) * near; }
+    /* rain that has not dried: along the gutters, and in every hollow; more of it at night */
+    float pool = n1 * .6 + n2 * .3 + n3 * .1 + .1 * smoothstep(4.4, 6.4, o) + .07 * uGlow, damp = smoothstep(.53, .66, pool); wet = smoothstep(.655, .685, pool); c *= (1. - .3 * smoothstep(5.6, 6.5, o)) * (1. - .45 * damp); rough = mix(rough, .3, damp * .75); h *= 1. - wet;
+  }
+`,
   LIB: `
   vec3 cityLit;
   vec3 shopCol(float s) { return s < .18 ? vec3(.02, .07, .05) : s < .36 ? vec3(.15, .022, .02) : s < .5 ? vec3(.016, .016, .018) : s < .66 ? vec3(.5, .41, .26) : s < .82 ? vec3(.02, .04, .1) : vec3(.12, .06, .03); }
@@ -121,46 +144,30 @@ const City = {
         if (g.y + s.y < .5) { c = vec3(.16, .09, .05) * (.8 + .4 * step(.06, .5 - g.y - s.y)); t = t1; p.z = .75; } else if (abs(x) < r && a > .1) { c = n * (1. - .5 * abs(x) / max(r, .01)); p.z = .75; } } }
     return c * (.4 + .8 * exp(-p.z * .24)) * (.65 + .35 * smoothstep(-s.y, s.y, p.y));
   }
-  void flags(vec3 p, vec4 k, float px, inout vec3 c, inout float rough, inout float h) { /* paving stones, with granite at the edge */
-    vec2 q = p.xz / 1.45, f = abs(fract(q) - .5); float near = 1. - smoothstep(.02, .14, px), joint = smoothstep(.5 - .012 - px * .5, .5 - .003, max(f.x, f.y)) * near, e = max(abs(k.x) - 46.18, abs(k.y) - 35.18);
-    c = vec3(.37, .34, .285) * (.82 + .18 * h21(floor(q)) + .22 * (vn2(p.xz * .45) - .5) + .12 * (vn2(p.xz * 5.3) - .5) * near); if (e > 0. && e < .4) c = vec3(.45, .43, .39) * (.9 + .2 * vn2(p.xz * 3.)); c *= 1. - .42 * joint; h = -.005 * joint + .0015 * near * vn2(p.xz * 23.); rough = .84;
-  }
-  void street(vec3 p, inout vec3 c, inout float rough, inout float h, inout float wet) {
-    vec4 k = cellAt(p.xz); float px = max(length(dFdx(p.xz)), length(dFdy(p.xz))); if (abs(k.x) < 46.5 && abs(k.y) < 35.5) { flags(p, k, px, c, rough, h); return; } /* the walk along the wall */
-    /* o: out from the middle of the street, u: from the middle of the next crossing, s: along the street */
-    vec2 a = vec2(53., 42.) - abs(k.xy); bool ns = a.x < a.y; float o = ns ? a.x : a.y, u = ns ? a.y : a.x, s = ns ? p.z : p.x, near = 1. - smoothstep(.015, .11, px), far = 1. - smoothstep(.25, 1.4, px), lane = abs(o - 2.4), grit = vn2(p.xz * 1.9);
-    c = vec3(.2, .188, .17) * (.72 + .34 * vn2(p.xz * .21) + .2 * grit + .16 * (vn2(p.xz * 11.) - .5) * near); if (u > 6.5) c *= 1. + .17 * exp(-pow((lane - .72) * 3.2, 2.)) - .22 * exp(-lane * lane * 5.);
-    c *= mix(1., .76, step(.9, h21(floor(vec2(o * .31 + 40., s * .17))))); c *= 1. - .45 * near * smoothstep(.014, .004, abs(vn2(p.xz * 1.1 + 5.) + .12 * vn2(p.xz * 7.) - .56)) * smoothstep(.52, .64, vn2(p.xz * .12 + 21.)); /* cracks, here and there */ { float q = abs(fract(s / 7.3 + .1 * vn2(p.xz * .9)) - .5) * 7.3; c *= 1. - .3 * near * smoothstep(.05, .02, abs(q - 3.6)); } /* and seams of tar */ h = (.004 * grit + .003 * vn2(p.xz * 27.)) * near; rough = .9;
-    /* paint: a line down the middle, and where people cross */
-    float w = px * .6 + .01, wear = smoothstep(.22, .55, vn2(p.xz * 3.1) + .22), line = (1. - smoothstep(.07, .07 + w, o)) * step(11.6, u) * (u < 23. ? 1. : step(fract(s / 9.), .4)); if (o < 6.2) line = max(line, 1. - smoothstep(.1, .1 + w, min(abs(u - 8.1), abs(u - 10.9)))); c = mix(c, vec3(.6, .57, .48), line * wear * .8 * far);
-    /* a manhole in some of them */
-    vec2 m = vec2((ns ? k.x : k.y) > 0. ? o - 1.2 : 9., abs(u - 21.)); float r = length(m); if (r < .42 && h21(k.zw + (ns ? 3. : 7.)) < .6) { c = vec3(.07, .066, .06); rough = .5; h = .012 * step(.5, fract(r * 13.)) * near; }
-    c *= 1. - .3 * smoothstep(5.6, 6.5, o);
-    /* rain that has not dried: along the gutters, and in every hollow; more of it at night */
-    float low = vn2(p.xz * .15 + 3.7) * .6 + vn2(p.xz * .71) * .3 + vn2(p.xz * 3.3) * .1 + .1 * smoothstep(4.4, 6.4, o) + .07 * uGlow, damp = smoothstep(.53, .66, low); wet = smoothstep(.655, .685, low); c *= 1. - .45 * damp; rough = mix(rough, .3, damp * .75); h *= 1. - wet; }
-  void cityOn(vec3 p, vec3 n, inout vec3 c, inout float rough, inout float h, inout float wet) {
+  void cityOn(vec3 p, vec3 n, inout vec3 c, inout float rough, inout float h) {
     cityLit = vec3(0.); bool plainWall = vS.w < 1.5 && vS.w > .5 || vS.w > 3.5 && vS.w < 4.5;
-    if (n.y > .9 && p.y < ${(CITY.y + .3).toFixed(2)} && plainWall) { if (p.y < ${(CITY.y + .08).toFixed(2)}) street(p, c, rough, h, wet); else flags(p, cellAt(p.xz), max(length(dFdx(p.xz)), length(dFdy(p.xz))), c, rough, h); return; }
     if (vS.w > 5.5 && vS.w < 6.5) { /* striped awnings */ float u = abs(n.x) > abs(n.z) ? p.z : p.x; c = mix(c, vec3(.78, .72, .58), step(.5, fract(u / 1.04))) * (.85 + .15 * vn2(p.xz * 6.)); return; }
     laid(vS.w, p, n, c, rough, h); if (abs(n.y) > .5 || !plainWall || p.y < ${(CITY.y + CITY.kerb).toFixed(2)}) return;
     vec4 b = cellAt(p.xz); if (abs(b.x) > 44.2 || abs(b.y) > 33.2 || b.z < 0. || b.w < 0. || b.z > ${CITY.nx - 1}. || b.w > ${CITY.nz - 1}. || b.z == ${(CITY.park[0] - CITY.gx) / CITY.px}. && b.w == ${(CITY.park[1] - CITY.gz) / CITY.pz}.) return; /* shops and windows are for houses: not for the wall, the piers and the park */
-    bool xw = abs(n.x) > abs(n.z); float u = xw ? p.z : p.x, y = p.y - ${(CITY.y + CITY.kerb).toFixed(2)}, px = max(fwidth(u), fwidth(y)); vec3 v = normalize(p - cameraPosition), d = vec3(xw ? v.z : v.x, v.y, max(-dot(v, n), .05)), day = uAmb * .42; bool near = uFine > .5 && px < .16;
-    if (y < 4.6) { /* a shop: posts, a painted front with a sign board, glass, and a door */
+    bool xw = abs(n.x) > abs(n.z); float u = xw ? p.z : p.x, y = p.y - ${(CITY.y + CITY.kerb).toFixed(2)}, px = max(fwidth(u), fwidth(y)); vec3 v = normalize(p - cameraPosition), d = vec3(xw ? v.z : v.x, v.y, max(-dot(v, n), .05)), day = uAmb * .42, beam = vec3(0.); bool near = uFine > .5 && px < .16, shop = y < 4.6; vec4 at = vec4(0.); float who = 0.; /* where on the pane, how large the room is, whose it is, and how much of it is seen */
+    if (shop) { /* posts, a painted front with a sign board, glass, and a door */
       float id = shopAt(p + n * .6), f = (fract(u / 5.2) - .5) * 5.2, e = px * .7 + .004, kind = fract(id * 57.3), dr = f - (kind < .4 ? 0. : kind < .7 ? 1.55 : -1.55), door = 1. - smoothstep(.6, .6 + e, abs(dr)), post = smoothstep(2.3 - e, 2.3 + e, abs(f)), on = step(.3, fract(id * 91.7)); vec3 coat = shopCol(id);
       float base = mix(.62, .22, door), pane = (1. - post) * smoothstep(base - e, base + e, y) * (1. - smoothstep(3.36 - e, 3.36 + e, y)); /* bars between the panes, round the door, and across under the top lights */
       float bars = max(max(1. - smoothstep(.035, .035 + e, abs(abs(dr) - .62)), (1. - door) * (1. - smoothstep(.02, .02 + e, abs(abs(f) - 1.1)))), 1. - smoothstep(.04, .04 + e, abs(y - 2.66))); pane *= 1. - bars * smoothstep(.5, .1, px);
       vec3 front = coat * (.85 + .3 * vn2(vec2(u * 3., y * 9.))); float gold = (1. - smoothstep(.018, .018 + e, min(abs(y - 3.5), abs(y - 4.24)))) * (1. - post); front = mix(front, vec3(.62, .45, .16), gold); float top = smoothstep(4.3 - e, 4.3 + e, y); c = mix(front, c * 1.05, max(post, top)); rough = mix(.42, rough, max(post, top)); h *= max(post, top);
-      vec3 room = near || px < .5 && uFine > .5 ? roomIn(vec2(f, y - 1.85), vec2(2.55, 1.8), 5.5, d, id, 1.) : vec3(.3, .24, .17); cityLit = room * (day * .8 + vec3(1., .8, .56) * (.1 + uGlow * on * 1.7)) * pane; c = mix(c, vec3(.012), pane); rough = mix(rough, .05, pane); return;
-    }
-    vec2 g = vec2(u / 3.05, (y - 4.6) / 3.7), id = floor(g), f = (fract(g) - .5) * vec2(3.05, 3.7), e = vec2(.76, 1.15), bl = floor(p.xz / 31.); float far = smoothstep(.9, 3., px); vec2 k = smoothstep(e + px * .7 + .002, e - px * .7 - .002, abs(f)); float win = k.x * k.y, seed = h21(id + bl * 7.3), up = .08 + .52 * pow(h21(bl + floor(p.y / 23.)), 1.6), on = step(1. - up, seed) * (.45 + fract(seed * 37.)); /* some houses sit up late and some do not */
+      beam = (day * .8 + vec3(1., .8, .56) * (.1 + uGlow * on * 1.7)) * pane; if (px < .5 && uFine > .5) { at = vec4(f, y - 1.85, 2.55, 1.8); who = id; } else cityLit = vec3(.3, .24, .17) * beam; c = mix(c, vec3(.012), pane); rough = mix(rough, .05, pane);
+    } else {
+    vec2 g = vec2(u / 3.05, (y - 4.6) / 3.7), id = floor(g), f = (fract(g) - .5) * vec2(3.05, 3.7), e = vec2(.76, 1.15), bl = floor(p.xz / 31.) + 64.; float far = smoothstep(.9, 3., px); vec2 k = smoothstep(e + px * .7 + .002, e - px * .7 - .002, abs(f)); float win = k.x * k.y, seed = r21(id + 7. * bl) + .003 * r21(id + 11. * bl), up = .08 + .52 * pow(r21(bl + floor(p.y / 23.)), 1.6), on = step(1. - up, seed) * (.45 + fract(seed * 37.)); /* some houses sit up late and some do not */
     c *= mix(1., .8 + .2 * smoothstep(1.5, .9, abs(f.x)), 1. - far); if (px < .35) c *= 1. + .3 * step(abs(f.x), .95) * step(e.y, -f.y) * step(-f.y, e.y + .16); /* a sill */
     vec3 glass = vec3(.03, .045, .05), glow = vec3(1., .66, .33) * on * 2.3 * uGlow; float shine = 1.;
     if (near && win > 0.) { /* the pane stands back in the wall, half of them have a blind down, and there is a room behind each */
       vec2 q = f + d.xy / d.z * .2, m = abs(q); float blind = e.y - 2.3 * .7 * fract(seed * 31.7) * step(.45, fract(seed * 5.3)); glass = vec3(.012); shine = 1.;
-      if (m.x > e.x || m.y > e.y) { glass = c * .62; glow = vec3(0.); shine = 0.; } else if (m.x > e.x - .07 || m.y > e.y - .07 || abs(q.y) < .035) { glass = mix(vec3(.42, .38, .3), vec3(.05, .08, .07), step(.5, h21(bl + 4.))); glow = vec3(0.); shine = 0.; }
-      else if (q.y > blind) { glass = vec3(.34, .3, .21); glow *= .3; shine = .3; } else { vec3 room = roomIn(q, vec2(1.5, 1.75), 4., d, seed, 0.); cityLit = room * day * win; glow = room * vec3(1., .72, .42) * on * 3.2 * uGlow; }
+      if (m.x > e.x || m.y > e.y) { glass = c * .62; glow = vec3(0.); shine = 0.; } else if (m.x > e.x - .07 || m.y > e.y - .07 || abs(q.y) < .035) { glass = mix(vec3(.42, .38, .3), vec3(.05, .08, .07), step(.5, r21(bl + 4.))); glow = vec3(0.); shine = 0.; }
+      else if (q.y > blind) { glass = vec3(.34, .3, .21); glow *= .3; shine = .3; } else { beam = (day + vec3(1., .72, .42) * on * 3.2 * uGlow) * win; glow = vec3(0.); at = vec4(q, 1.5, 1.75); who = seed; }
     }
-    cityLit += near ? glow * win : vec3(1., .66, .33) * 2.3 * uGlow * mix(on * win, up * .25, far);
+    cityLit = near ? glow * win : vec3(1., .66, .33) * 2.3 * uGlow * mix(on * win, up * .25, far);
     win = mix(win, .31, far); c = mix(c, glass, win); rough = mix(rough, mix(.7, .07, shine), win); h *= 1. - win;
+    }
+    if (at.z > 0.) cityLit += beam * roomIn(at.xy, at.zw, shop ? 5.5 : 4., d, who, shop ? 1. : 0.);
   }`
 };

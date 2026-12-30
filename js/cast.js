@@ -23,16 +23,16 @@ const Cast = {
 
 /* A ring on the ground with a bobbing pin above it. */
 const Markers = {
-  list: [],
+  list: [], paint: {}, /* kept, because a shader that nothing uses any more is thrown away, and has to be built again for the next marker */
   make(x, z, r, col = 0xf4d98b) {
-    const g = new THREE.Group(), mat = c => plain({ color: c, clear: true, side: THREE.DoubleSide });
+    const g = new THREE.Group(), mat = (c, side = THREE.DoubleSide) => this.paint[c + ' ' + side] || (this.paint[c + ' ' + side] = plain({ color: c, clear: true, side }));
     const ring = new THREE.Mesh(new THREE.RingGeometry(r - .24, r, 48), mat(col)); ring.rotation.x = -Math.PI / 2; ring.position.y = .16; g.add(ring);
-    const pin = new THREE.Group(), cone = new THREE.Mesh(new THREE.ConeGeometry(.62, 1.5, 4), mat(col)), rim = new THREE.Mesh(new THREE.ConeGeometry(.78, 1.85, 4), plain({ color: PAL.ink, clear: true, side: THREE.BackSide }));
+    const pin = new THREE.Group(), cone = new THREE.Mesh(new THREE.ConeGeometry(.62, 1.5, 4), mat(col)), rim = new THREE.Mesh(new THREE.ConeGeometry(.78, 1.85, 4), mat(PAL.ink, THREE.BackSide));
     cone.rotation.x = rim.rotation.x = Math.PI; pin.add(cone, rim); g.add(pin); g.position.set(x, World.ground(x, z).y, z); Game.world.add(g);
     const m = { g, ring, pin, x, z, r, col, on: true, done: 0 }; this.list.push(m); return m;
   },
   step(t) { this.list.forEach(m => { m.g.visible = m.on; m.pin.position.y = 4.4 + Math.sin(t * 2.6 + m.x) * .28; m.pin.rotation.y = t * 1.1; m.ring.scale.setScalar(1 - m.done * .55); }); },
-  clear() { this.list.forEach(m => { Game.world.remove(m.g); m.g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }); this.list = []; }
+  clear() { this.list.forEach(m => { Game.world.remove(m.g); m.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }); this.list = []; }
 };
 
 /* Someone out on an errand. They always see the car coming and jump clear. */

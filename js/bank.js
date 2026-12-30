@@ -86,13 +86,13 @@ const Bank = {
     this.hands = [[.03, .19], [.02, .29]].map(([w, l]) => { const g = new THREE.Group(), q = new Batch(); q.box(0, -.03, 0, w, l, .012, PAL.ink); g.add(q.mesh(MAT.vc, false)); g.position.set(-5.6, 2.45, -Z + .205); sc.add(g); return g; });
     /* daylight outside the windows, the passer-by, and the shade you can pull */
     { const o = new Batch(); o.box(X + 1.5, -.2, -1.6, 2.4, .1, 9.4, 0xf3e6bd); for (let i = 0; i < 6; i++) o.box(X + 1.5, -.1, -5.6 + i * 1.6, 2.4, .012, .05, 0xd9c893); o.box(X + 2.76, -.24, -1.6, .16, .14, 9.4, 0xd9c893); const m = o.mesh(plain({ vertexColors: true, gain: 2.6 })); m.castShadow = m.receiveShadow = false; sc.add(m); }
-    this.shade = new THREE.Mesh(new THREE.BoxGeometry(.04, 1.9, 1.48), pbr({ stuff: 'cloth', color: 0x4f7a45 })); this.shade.position.set(X + .02, 2.85, 1.2); sc.add(this.shade);
+    this.shade = lone(new THREE.BoxGeometry(.04, 1.9, 1.48), pbr({ stuff: 'cloth', color: 0x4f7a45 })); this.shade.position.set(X + .02, 2.85, 1.2); sc.add(this.shade);
     this.peeper = new Person(LOOKS.farmer); sc.add(this.peeper.root);
 
     /* light: sun through real window openings, so the patches on the floor are true */
     const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), o = new Batch(); o.box(0, H + .05, 0, 40, .1, 40, 0); let q0 = -X - 12; [-5.4, -2.9, -.4, 2.1].forEach(x => { o.box((q0 + x - .75) / 2, 0, Z + .15, x - .75 - q0, H, .1, 0); o.box(x, 0, Z + .15, 1.5, .8, .1, 0); o.box(x, 2.95, Z + .15, 1.5, .7, .1, 0); q0 = x + .75; }); o.box((q0 + 4.2) / 2, 0, Z + .15, 4.2 - q0, H, .1, 0); o.box(5.8, 2.6, 4, 4.3, 1.1, .1, 0, Math.PI / 4); [-1, 1].forEach(s => o.box(5.8 + s * 1.6 * Math.SQRT1_2, 0, 4 - s * 1.6 * Math.SQRT1_2, 1.1, H, .1, 0, Math.PI / 4)); o.box(X + 14, 0, -Z - 6, 28, H, .1, 0);
     const gm = o.mesh(ghost); gm.castShadow = true; gm.receiveShadow = false; sc.add(gm);
-    sc.add(new THREE.HemisphereLight(linOf(0xfff2dc), linOf(0xb89a74), .8)); const fill = new THREE.DirectionalLight(linOf(0xfff0d8), .3); fill.position.set(-3, 9, 8); sc.add(fill);
+    sc.add(new THREE.HemisphereLight(linOf(0xfff2dc), linOf(0xb89a74), .8));
     const sun = this.sun = new THREE.DirectionalLight(linOf(0xffeccc), 3.1); sun.position.set(11, 10, 13.4); sun.target.position.set(0, 0, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 44 }); sc.add(sun, sun.target);
 
     /* the cone of attention on the floor */

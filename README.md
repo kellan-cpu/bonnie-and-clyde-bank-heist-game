@@ -44,7 +44,7 @@ Everything is drawn by the game's own code while it runs. There are no picture f
 | Ray-marched vapor | Dust behind the cars, smoke from the engine, steam from the gratings in the city. | `js/util.js` |
 | Volumetric clouds | The sky, at every hour. | `js/sky.js` |
 | God rays | Look toward the sun, through trees or between buildings. | `js/film.js` |
-| Anamorphic lens | Long flat streaks from the sun, headlights and street lamps, and wide bars in the story scenes. | `js/film.js` |
+| Anamorphic lens | Long flat streaks from the sun, headlights and street lamps. The story scenes add wide bars, a slight bend and darker edges. | `js/film.js` |
 
 There are four picture levels. The game measures how fast the computer is, picks one, and changes it while you play if it has to. The lowest leaves out screen-space reflections, god rays, the lens and all sun shadows except those of the nearest cars. **Picture** in the pause menu switches between automatic, best and fastest. It needs a browser with WebGL 2.
 
@@ -58,17 +58,18 @@ There are four picture levels. The game measures how fast the computer is, picks
 | --- | --- |
 | `index.html`, `css/`, `js/` | The game. There is no build step. |
 | `tools/one-file.py` | Packs the game into one HTML file that plays with no internet: `python3 tools/one-file.py` writes `dist/Bonnie-and-Clyde-1934.html`. |
-| `tests/` | Plays the game in a real browser and checks it: `npm install`, `npx playwright install chromium`, then `npm test`. |
+| `tests/` | Plays the game in a real browser and checks it: `npm install`, `npx playwright install chromium`, then `npm test`. `tests/real.html` times the game on your own graphics card; how to open it is written at the top of the file. |
 | `licenses/` | Licence texts for the parts made by others. |
 
 A few things to know before changing the code:
 
 - `js/start.js` lists the scripts in the order they load. They share one set of top-level names, so a new name has to be unique.
-- The materials, the light and the haze are one shader, `pbr()` in `js/paint.js`. A cloned material loses it, so make a new one instead.
+- The materials, the light and the haze are one shader, `pbr()` in `js/paint.js`. Cars, people, furniture and most of the town share it as it is and differ only in the numbers they hand it. Land, roads, the city, leaves and grass add a little code of their own. A cloned material loses it, so make a new one instead.
 - Distances are in metres: x runs east, z runs south, y is up. A car with yaw 0 faces south.
 - `World.rnd()` lays out the town from a fixed seed. Adding or removing a call moves everything placed after it.
 - The tests take over the game's loop by looking for `this.frame(` in it.
-- Shaders are compiled without waiting for errors. `node tests/pictures.js 3` draws fifteen places at the best level and reports any shader that fails.
+- All shaders are built while the game opens, the large ones first, at the same time as the world is put together (`Shaders` in `js/main.js`). On Windows a large one can take a second, so one that is only built when it is first drawn stops the game for that long. Changing the picture level must not need a new one either: what differs between levels is a number, not a shader.
+- `node tests/pictures.js 3` draws sixteen places at the best level and reports any shader that fails or comes late.
 
 ## Made with
 

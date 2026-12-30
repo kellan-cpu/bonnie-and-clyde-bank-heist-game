@@ -51,8 +51,8 @@ const Plants = {
     });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('sway', new THREE.Float32BufferAttribute(sway, 3)); g.setIndex(idx); return g;
   },
-  init(scene) {
-    const mat = this.mat = pbr({ vertexColors: true, side: THREE.DoubleSide, look: { key: 'leaf', uniforms: this.U,
+  paint() {
+    this.mat = pbr({ vertexColors: true, side: THREE.DoubleSide, look: { key: 'leaf', uniforms: this.U,
       vcommon: 'attribute vec3 tint, sway; uniform float uTime, uBreeze; varying vec2 vLf;', vertex: `
       vLf = vec2(step(.4, sway.y), sway.z); vColor *= mix(vec3(1.), tint, sway.z);
       { vec3 o = instanceMatrix[3].xyz; float g = .5 + .5 * sin(uTime * .61 + o.x * .019 + o.z * .013), a = sway.x * sway.x; transformed.x += uBreeze * a * (.05 + .11 * g) * sin(uTime * 1.25 + o.x * .31 + o.z * .23); transformed.z += uBreeze * a * (.03 + .06 * g) * sin(uTime * 1.6 + o.x * .17 - o.z * .29); transformed += uBreeze * vLf.x * (.012 + .04 * g) * sin(vec3(5.3, 6.1, 4.7) * uTime + sway.y * vec3(41., 67., 29.) + transformed.yzx * 1.7); }`,
@@ -64,7 +64,9 @@ const Plants = {
         if (vLf.x > .5) reflectedLight.directDiffuse += diffuseColor.rgb * mix(vec3(.4), vec3(1.25, 1.3, .55), vLf.y * step(diffuseColor.r, diffuseColor.g)) * directLight.color * (.16 + .75 * pow(max(dot(-eW, uAt), 0.), 4.)) * (uFine > .5 ? 1. : .4);
         if (vLf.x > .5) reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.35));
       #endif` } });
-    const LOD = [[38, .8, .018, 6, 1, true], [16, 1.25, .035, 5], [6, 2.05, .07, 4], [2, 3.6, .12, 3], [1, 6, .16, 3, .5]]; this.kinds = {}; let seed = 40;
+  },
+  init(scene) {
+    const mat = this.mat; const LOD = [[38, .8, .018, 6, 1, true], [16, 1.25, .035, 5], [6, 2.05, .07, 4], [2, 3.6, .12, 3], [1, 6, .16, 3, .5]]; this.kinds = {}; let seed = 40;
     for (const id in this.KINDS) {
       const o = this.KINDS[id], T = this.grow(++seed, o), n = this.all.filter(t => t.kind === id).length; this.kinds[id] = LOD.map(([leaves, big, thin, sides, tufts, round], l) => {
         const g = this.build(o, T, leaves, big, thin, sides, tufts, round), m = new THREE.InstancedMesh(g, mat, Math.max(1, l === 0 ? Math.min(n, 120) : l === 1 ? Math.min(n, 420) : n)), t = new THREE.InstancedBufferAttribute(new Float32Array(m.count * 3), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tint', t); m.max = m.count; m.count = 0; m.frustumCulled = false; m.castShadow = l < 2; m.receiveShadow = l < 3; m.visible = false; m.key = 0; scene.add(m); return m;
@@ -85,14 +87,9 @@ const Plants = {
 const Meadow = {
   N: 256, B: 16, SPAN: 128, /* the map of the ground round the camera: 256 by 256 points half a metre apart, kept up a block of 16 at a time */
   COUNT: [0, 3200, 7600, 15000], REACH: [0, 28, 46, 66],
-  init(scene) {
-    const n = this.N, M = n / this.B, tex = this.tex = new THREE.DataTexture(new Uint16Array(n * n * 4), n, n, THREE.RGBAFormat, THREE.HalfFloatType); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; this.bit = new THREE.DataTexture(new Uint16Array(this.B * this.B * 4), this.B, this.B, THREE.RGBAFormat, THREE.HalfFloatType); this.slots = new Array(M * M).fill(null); this.order = []; for (let i = -M / 2; i < M / 2; i++) for (let j = -M / 2; j < M / 2; j++) this.order.push([i, j, Math.hypot(i, j) * 8]); this.order.sort((a, b) => a[2] - b[2]);
-    /* one tuft: six blades and, now and then, a flower */
-    const P = [], I = []; for (let b = 0; b < 6; b++) { const k = P.length / 3; P.push(-1, 0, b, 1, 0, b, -.72, .52, b, .72, .52, b, 0, 1, b); I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4); } { const k = P.length / 3; for (let q = 0; q < 6; q++) P.push(Math.cos(q * TAU / 6), Math.sin(q * TAU / 6), 8); for (let q = 1; q < 5; q++) I.push(k, k + q, k + q + 1); }
-    const g = this.geo = new THREE.InstancedBufferGeometry(), r = rng(5), most = this.COUNT[3], at = new Float32Array(most * 4); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(I);
-    for (let i = 0; i < most; i++) { at[i * 4] = r(); at[i * 4 + 1] = r(); at[i * 4 + 2] = i < 3200 ? 22 : i < 7600 ? 44 : 88; at[i * 4 + 3] = r(); } g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.instanceCount = 0;
-    this.U = { uTurf: { value: tex }, uMid: { value: new THREE.Vector4() }, uWheel: { value: new THREE.Vector4(0, 1e5, 0, 1) }, uBreeze: Plants.U.uBreeze };
-    const mat = pbr({ side: THREE.DoubleSide, look: { key: 'grass', uniforms: this.U, vcommon: `attribute vec4 at; uniform sampler2D uTurf; uniform vec4 uMid, uWheel; uniform float uTime, uBreeze; varying vec4 vG; varying vec3 vF; ${FIELDLIB}`, vertex: `
+  paint() {
+    this.U = { uTurf: { value: null }, uMid: { value: new THREE.Vector4() }, uWheel: { value: new THREE.Vector4(0, 1e5, 0, 1) }, uBreeze: Plants.U.uBreeze };
+    this.mat = pbr({ side: THREE.DoubleSide, look: { key: 'grass', uniforms: this.U, vcommon: `attribute vec4 at; uniform sampler2D uTurf; uniform vec4 uMid, uWheel; uniform float uTime, uBreeze; varying vec4 vG; varying vec3 vF; ${FIELDLIB}`, vertex: `
       { float S = at.z, seed = at.w, s2 = fract(seed * 57.31), s3 = fract(seed * 131.7), b = position.z, t = position.y; vec2 eye = uMid.xy + uMid.zw * S * .34, p = at.xy * S; p += S * floor((eye - p) / S + .5); float far = length(p - eye) / (S * .5); vec4 g = textureLod(uTurf, p / ${this.SPAN}. + .5 / ${this.N}., 0.);
         float tall = .3 * g.g, wide = .017, lean = .5, flower = step(.93, s2) * step(.3, g.g); vec3 c0 = pow(vec3(.47, .585, .27), vec3(2.2)), c1 = pow(vec3(.66, .74, .36), vec3(2.2)), petal = s3 < .86 ? vec3(.9, .62, .02) : vec3(.8, .78, .7);
         if (g.b > .5) {
@@ -118,7 +115,14 @@ const Meadow = {
       #if NUM_DIR_LIGHTS > 0
         reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * vG.w * (.1 + .8 * pow(max(dot(-eW, uAt), 0.), 5.));
       #endif` } });
-    this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false; scene.add(this.mesh);
+  },
+  init(scene) {
+    const n = this.N, M = n / this.B, tex = this.tex = new THREE.DataTexture(new Uint16Array(n * n * 4), n, n, THREE.RGBAFormat, THREE.HalfFloatType); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; this.bit = new THREE.DataTexture(new Uint16Array(this.B * this.B * 4), this.B, this.B, THREE.RGBAFormat, THREE.HalfFloatType); this.slots = new Array(M * M).fill(null); this.order = []; for (let i = -M / 2; i < M / 2; i++) for (let j = -M / 2; j < M / 2; j++) this.order.push([i, j, Math.hypot(i, j) * 8]); this.order.sort((a, b) => a[2] - b[2]);
+    /* one tuft: six blades and, now and then, a flower */
+    const P = [], I = []; for (let b = 0; b < 6; b++) { const k = P.length / 3; P.push(-1, 0, b, 1, 0, b, -.72, .52, b, .72, .52, b, 0, 1, b); I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4); } { const k = P.length / 3; for (let q = 0; q < 6; q++) P.push(Math.cos(q * TAU / 6), Math.sin(q * TAU / 6), 8); for (let q = 1; q < 5; q++) I.push(k, k + q, k + q + 1); }
+    const g = this.geo = new THREE.InstancedBufferGeometry(), r = rng(5), most = this.COUNT[3], at = new Float32Array(most * 4); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(I);
+    for (let i = 0; i < most; i++) { at[i * 4] = r(); at[i * 4 + 1] = r(); at[i * 4 + 2] = i < 3200 ? 22 : i < 7600 ? 44 : 88; at[i * 4 + 3] = r(); } g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.instanceCount = 0;
+    this.U.uTurf.value = tex; this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false; scene.add(this.mesh);
   },
   /* what stands at one spot: how high the ground is, how long the grass, whether it is a field, whether it is reeds */
   spot(x, z, o) {

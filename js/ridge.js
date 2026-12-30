@@ -12,6 +12,14 @@ const Ridge = {
     const a = x + 460 * this.noise(x * .00029 + 5.3, z * .00029), b = z + 460 * this.noise(x * .00029, z * .00029 + 9.7); let f = 1 / 2100, k = 1, w = 1, s = 0;
     for (let o = 0; o < octaves; o++) { let n = 1 - Math.abs(this.noise(a * f + o * 17.31, b * f - o * 9.17)); n *= n * w; s += n * k; w = clamp(n * 2, 0, 1); f *= 2.03; k *= .5; } return s;
   },
+  /* fields as far as the first slopes (see LANDLIB), woods above them, then rock, and snow on what is highest. ft: how many metres one dot of the picture covers, because whatever is finer than that is left out */
+  LIB: `
+  void ridgeOn(vec3 w, vec3 n, float high, float ft, inout vec3 c, inout float h) {
+    float big = vn2(w.xz * .0061), mid = mix(.5, vn2(w.xz * .027), smoothstep(16., 6., ft)), sm = mix(.5, vn2(w.xz * .13), smoothstep(3., 1., ft)), steep = 1. - n.y, at = high + 34. * (big - .5);
+    vec3 wood = mix(vec3(.028, .043, .016), vec3(.085, .1, .035), mid) * (.62 + .76 * sm), rock = mix(vec3(.17, .135, .1), vec3(.33, .285, .22), vn2(vec2(w.y * .07 + 3. * big, 4.))) * (.7 + .5 * sm);
+    c = mix(c, wood, smoothstep(5., 38., at)); c = mix(c, rock, smoothstep(.13, .3, steep + .12 * (mid - .5)) * smoothstep(70., 190., at)); c = mix(c, vec3(.62, .66, .72), smoothstep(300., 420., at + 70. * (mid - .5)) * smoothstep(.42, .2, steep));
+    h = uFine < .5 ? 0. : 2.6 * sm * smoothstep(10., 60., high) + 6. * (1. - abs(vn2(w.xz * .035) * 2. - 1.)) * smoothstep(90., 220., high) * smoothstep(8., 2.5, ft);
+  }`,
   /* how much of a hill there is here: none where anybody drives */
   rise(x, z) { const d = Math.hypot(Math.max(-900 - x, x - 2500, 0), Math.max(-1640 - z, z - 2350, 0)); return d <= 60 ? 0 : smooth(60, 2300, d); },
   high(x, z, o) { const e = this.rise(x, z); return e ? e * (14 + 470 * Math.pow(Math.max(0, this.fractal(x, z, o) - .42) / 1.1, 1.55)) : 0; },
@@ -22,15 +30,10 @@ const Ridge = {
     for (let j = 0; j < nr; j++) for (let i = 0; i <= NA; i++) {
       const q = j * (NA + 1) + i, a = i / NA * TAU, c = Math.cos(a), s = Math.sin(a), l = j * (NA + 1) + (i + 1) % NA, k = j * (NA + 1) + (i + NA - 1) % NA, o = Math.min(nr - 1, j + 1), m = Math.max(0, j - 1), dr = (y[o * (NA + 1) + i] - y[m * (NA + 1) + i]) / (RR[o] - RR[m]), dt = (y[l] - y[k]) / (RR[j] * TAU / NA * 2), n = [-(dr * c - dt * s), 1, -(dr * s + dt * c)], L = Math.hypot(...n); N.push(n[0] / L, 1 / L, n[2] / L);
     }
-    const mat = pbr({ look: { key: 'ridge', vcommon: 'attribute float high; varying float vH;', vertex: 'vH = high;', common: 'varying float vH; ' + LANDLIB, color: `
-      vec3 w = vL, fc = vec3(0.); fieldOn(w, 0., fc, rough, h); float ft = max(length(dFdx(w.xz)), length(dFdy(w.xz))), big = vn2(w.xz * .0061), mid = mix(.5, vn2(w.xz * .027), smoothstep(16., 6., ft)), sm = mix(.5, vn2(w.xz * .13), smoothstep(3., 1., ft)), steep = 1. - oN.y, at = vH + 34. * (big - .5); /* whatever is finer than a dot of the picture is left out */
-      vec3 wood = mix(vec3(.028, .043, .016), vec3(.085, .1, .035), mid) * (.62 + .76 * sm), rock = mix(vec3(.17, .135, .1), vec3(.33, .285, .22), vn2(vec2(w.y * .07 + 3. * big, 4.))) * (.7 + .5 * sm);
-      vec3 c = mix(fc, wood, smoothstep(5., 38., at)); c = mix(c, rock, smoothstep(.13, .3, steep + .12 * (mid - .5)) * smoothstep(70., 190., at)); c = mix(c, vec3(.62, .66, .72), smoothstep(300., 420., at + 70. * (mid - .5)) * smoothstep(.42, .2, steep));
-      diffuseColor.rgb = c; h = 0.; if (uFine > .5) h = 2.6 * sm * smoothstep(10., 60., vH) + 6. * (1. - abs(vn2(w.xz * .035) * 2. - 1.)) * smoothstep(90., 220., vH) * smoothstep(8., 2.5, ft);` } });
     const part = NA / 8; for (let k = 0; k < 8; k++) {
-      const I = [], ids = new Map(), p = [], n = [], hh = [], v = q => { let e = ids.get(q); if (e === undefined) { e = p.length / 3; ids.set(q, e); p.push(P[q * 3], P[q * 3 + 1], P[q * 3 + 2]); n.push(N[q * 3], N[q * 3 + 1], N[q * 3 + 2]); hh.push(H[q]); } return e; };
+      const I = [], ids = new Map(), p = [], n = [], hh = [], v = q => { let e = ids.get(q); if (e === undefined) { e = p.length / 3; ids.set(q, e); p.push(P[q * 3], P[q * 3 + 1], P[q * 3 + 2]); n.push(N[q * 3], N[q * 3 + 1], N[q * 3 + 2]); hh.push(0, H[q]); } return e; };
       for (let j = 0; j < nr - 1; j++) for (let i = k * part; i < (k + 1) * part; i++) { const a = j * (NA + 1) + i, b = a + 1, c = a + NA + 1, d = c + 1; if (inside[a] && inside[b] && inside[c] && inside[d]) continue; I.push(v(a), v(b), v(c), v(b), v(d), v(c)); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('high', new THREE.Float32BufferAttribute(hh, 1)); g.setIndex(I); const m = new THREE.Mesh(g, mat); scene.add(m);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('bank', new THREE.Float32BufferAttribute(hh, 2)); g.setIndex(I); scene.add(new THREE.Mesh(g, World.landMat));
     }
   }
 };

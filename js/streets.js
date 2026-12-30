@@ -73,7 +73,7 @@ const Streets = {
     const name = names.map((t, i) => { const [bg, fg] = inks[i * 5 % inks.length]; return write(t, i % 4 * 256, (i >> 2) * 40, 256, 40, bg, fg, i % 3 ? 'Jost' : 'Limelight', i % 3 ? 800 : 400, .72); });
     const hang = [['HOTEL', 0xff6a4a], ['DRUGS', 0x7af0a8], ['RADIO', 0xffc85a], ['DANCE', 0xff7ab0], ['LOANS', 0xffd27a], ['CAFE', 0xff8a4a], ['MUSIC', 0x7ad8ff], ['HATS', 0xffe0a0], ['EATS', 0xff5a4a], ['CIGARS', 0x9af0c0]].map(([t, c], i) => Object.assign(write([...t].join('\n'), i * 62, 324, 60, 232, 0x14201f, c, 'Jost', 800, .86), { c }));
     const show = {}; ['RIALTO', 'ORPHEUM', 'LYRIC'].forEach((t, i) => { show[t] = write([...t].join('\n'), 634 + i * 66, 324, 62, 388, 0x3a1014, [0xffd27a, 0xff8a5a, 0x9ae8ff][i], 'Limelight', 400, .9); }); const now = write('NOW SHOWING   TWO BIG PICTURES', 0, 562, 620, 60, 0xf6ecd0, 0x17302f, 'Jost', 800, .7);
-    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; this.board = pbr({ map: t, stuff: 'paint', look: { key: 'board', color: 'rough = .45;', lit: 'if (uGlow > 0.) { float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); reflectedLight.indirectDiffuse += diffuseColor.rgb * smoothstep(.1, .6, l) * uGlow * 2.6; }' } }); return { name, hang, show, now };
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; this.board = Signs.paper({ map: t, stuff: 'paint', alphaTest: .02 }, 1); return { name, hang, show, now };
   },
 
   /* ================= cars at the curb ================= */
@@ -81,7 +81,7 @@ const Streets = {
     const C = CITY, hues = [0x2b3231, 0x3d5a4a, 0x59606a, 0x7a5434, 0x3f6076, 0x6a2a2c, 0x8a7a55, 0x4a5a78, 0x23282a, 0xb9a57c].map(linear), cab = linear(0xe0a52c), gate = City.sz(10); let id = 0;
     const put = (x, z, yaw) => { const taxi = r() < .13, q = { x, z, yaw, i: ++id, box: r() < .5 && !taxi, tint: taxi ? cab : pick(r, hues) }; this.cars.push(q); World.wall(x, z, 1.75, 4.4, yaw, 'car'); };
     for (let i = 0; i < C.nx; i++) for (let j = 0; j < C.nz; j++) { const x = C.gx + i * C.px, z = C.gz + j * C.pz; [1, -1].forEach(s => { const way = s > 0 ? Math.PI / 2 : -Math.PI / 2; if (i === 0 && Math.abs(z + s * 42 - gate) < 3) return; for (let u = -34; u <= 34; u += 6.2) if (r() < .42) put(x + u, z + s * 36.7, way + (r() - .5) * .04); }); for (let v = -22; v <= 22; v += 6.2) if (i % 2 && r() < .36) put(x + 47.7, z + v, 0); }
-    const mat = pbr({ vertexColors: true, look: { key: 'curb', vcommon: 'attribute vec3 tint;', vertex: 'if (vS.w > 8.5 && vS.w < 9.5) vColor *= tint;', color: 'laid(vS.w, vO, oN, diffuseColor.rgb, rough, h);' } }), P = made('paint', 0xffffff), full = kind => { const b = new Batch(); parkCar(b, kind, 0, 0, 0, 0, { paint: 0xffffff }); return b.geometry(); };
+    const mat = pbr({ vertexColors: true, tint: 2 }), P = made('paint', 0xffffff), full = kind => { const b = new Batch(); parkCar(b, kind, 0, 0, 0, 0, { paint: 0xffffff }); return b.geometry(); };
     /* seen from across the street, a few hundred triangles will do */
     const rough = box => {
       const b = new Batch(), k = box ? { r: .4, w: .12, wf: 1.32, wr: -1.3, t: .68 } : { r: .38, w: .17, wf: 1.5, wr: -1.42, t: .7 };
@@ -94,6 +94,15 @@ const Streets = {
 
   /* ================= people on the walks ================= */
   U: { uCarAt: { value: new THREE.Vector4(0, 0, 0, 0) } }, EACH: 18,
+  /* what the shader for everything ordinary can do besides (see pbr): give each of a herd its colour, and let people walk round their block */
+  get WALK() { return { key: '', uniforms: this.U, vcommon: `attribute vec3 tint, limb; attribute vec4 way; attribute vec2 home; uniform float uTime; uniform vec4 uCarAt;
+      vec4 roundAt(float s, vec2 h) { float L = 4. * (h.x + h.y); s = mod(s, L); if (s < 2. * h.x) return vec4(s - h.x, -h.y, 1., 0.); s -= 2. * h.x; if (s < 2. * h.y) return vec4(h.x, s - h.y, 0., 1.); s -= 2. * h.y; if (s < 2. * h.x) return vec4(h.x - s, h.y, -1., 0.); return vec4(-h.x, h.y - s + 2. * h.x, 0., -1.); }`, vertex: `
+      if (uTint > .5 && uTint < 2.5 && (uTint < 1.5 || abs(vS.w - 9.) < .5)) vColor *= tint;
+      if (uTint > 2.5) { vColor *= mix(vec3(1.), tint, limb.z);
+        float v = way.y, still = step(abs(v), .01), s = way.x + v * uTime; vec4 q = roundAt(s, vec2(44.75, 33.75) + way.z); vec2 f = q.zw * (v < 0. ? -1. : 1.), in_ = vec2(-q.w, q.z); if (still > .5) f = in_;
+        float t = s * 4.3 + way.w, a = sin(t) * .52 * (1. - still); if (limb.x > .5) { float k = limb.x < 1.5 || limb.x > 3.5 ? a : -a, y = transformed.y - limb.y, c = cos(k), e = sin(k); transformed = vec3(transformed.x, limb.y + y * c - transformed.z * e, y * e + transformed.z * c); objectNormal = vec3(objectNormal.x, objectNormal.y * c - objectNormal.z * e, objectNormal.y * e + objectNormal.z * c); }
+        transformed.y += abs(cos(t)) * .035 * (1. - still); transformed *= .94 + .1 * fract(way.w * 7.3); vec2 at = home + q.xy, away = at - uCarAt.xy; float fear = uCarAt.w * smoothstep(4.2, 1.8, length(away)); at += in_ * min(way.z, .8) * fear; transformed.y += .14 * fear * abs(sin(uTime * 9. + way.w)); if (limb.x > 2.5) transformed.y += .3 * fear * (1.4 - transformed.y);
+        vec2 e = vec2(f.y, -f.x); transformed = vec3(at.x + e.x * transformed.x + f.x * transformed.z, ${(CITY.y + CITY.kerb).toFixed(2)} + transformed.y, at.y + e.y * transformed.x + f.y * transformed.z); objectNormal = vec3(e.x * objectNormal.x + f.x * objectNormal.z, objectNormal.y, e.y * objectNormal.x + f.y * objectNormal.z); vNormal = normalize((viewMatrix * vec4(objectNormal, 0.)).xyz); }` }; },
   /* a man or a woman in a coat, in pieces: which limb a point belongs to (1, 2 legs, 3, 4 arms), what it turns about, and whether the color of the coat is its own */
   figure(lady) {
     const b = new Batch(), L = [], part = (limb, pivot, tint, fn) => { const n = b.P.length / 3; fn(); for (let i = n; i < b.P.length / 3; i++) L.push(limb, pivot, tint); }, W = made('cloth', 0xffffff), dark = made('cloth', 0x2a2622), skin = PAL.skin;
@@ -105,13 +114,7 @@ const Streets = {
   crowd(r, all) {
     const C = CITY, coats = [0x4a4038, 0x5a5a60, 0x3a4a44, 0x7a6248, 0x2f3a4a, 0x6a4a3a, 0x8a8272], frocks = [0x8a3030, 0x3f6a72, 0xb08a4a, 0x5a4a6a, 0x4a6a4a, 0xc9b49a, 0x7a3a50];
     this.walks = []; for (let i = 0; i < C.nx; i++) for (let j = 0; j < C.nz; j++) { const x = C.gx + i * C.px, z = C.gz + j * C.pz, busy = Math.exp(-Math.pow(Math.hypot(x - 1570, z + 900) / 420, 2)), q = { x, z, i: i * C.nz + j, men: [], women: [] }; for (let k = 0; k < this.EACH * (.35 + .65 * busy); k++) { const lady = r() < .46, still = r() < .14; q[lady ? 'women' : 'men'].push({ way: [r() * 320, still ? 0 : (r() < .5 ? -1 : 1) * (1.05 + r() * .55), r() * .85, r() * TAU], tint: linear(pick(r, lady ? frocks : coats)) }); } this.walks.push(q); }
-    const mat = pbr({ vertexColors: true, look: { key: 'walker', uniforms: this.U, vcommon: `attribute vec3 tint, limb; attribute vec4 way; attribute vec2 home; uniform float uTime; uniform vec4 uCarAt;
-      vec4 roundAt(float s, vec2 h) { float L = 4. * (h.x + h.y); s = mod(s, L); if (s < 2. * h.x) return vec4(s - h.x, -h.y, 1., 0.); s -= 2. * h.x; if (s < 2. * h.y) return vec4(h.x, s - h.y, 0., 1.); s -= 2. * h.y; if (s < 2. * h.x) return vec4(h.x - s, h.y, -1., 0.); return vec4(-h.x, h.y - s + 2. * h.x, 0., -1.); }`,
-      vertex: `vColor *= mix(vec3(1.), tint, limb.z);
-      { float v = way.y, still = step(abs(v), .01), s = way.x + v * uTime; vec4 q = roundAt(s, vec2(44.75, 33.75) + way.z); vec2 f = q.zw * (v < 0. ? -1. : 1.), in_ = vec2(-q.w, q.z); if (still > .5) f = in_;
-        float t = s * 4.3 + way.w, a = sin(t) * .52 * (1. - still); if (limb.x > .5) { float k = limb.x < 1.5 || limb.x > 3.5 ? a : -a, y = transformed.y - limb.y, c = cos(k), e = sin(k); transformed = vec3(transformed.x, limb.y + y * c - transformed.z * e, y * e + transformed.z * c); objectNormal = vec3(objectNormal.x, objectNormal.y * c - objectNormal.z * e, objectNormal.y * e + objectNormal.z * c); }
-        transformed.y += abs(cos(t)) * .035 * (1. - still); transformed *= .94 + .1 * fract(way.w * 7.3); vec2 at = home + q.xy, away = at - uCarAt.xy; float fear = uCarAt.w * smoothstep(4.2, 1.8, length(away)); at += in_ * min(way.z, .8) * fear; transformed.y += .14 * fear * abs(sin(uTime * 9. + way.w)); if (limb.x > 2.5) transformed.y += .3 * fear * (1.4 - transformed.y);
-        vec2 e = vec2(f.y, -f.x); transformed = vec3(at.x + e.x * transformed.x + f.x * transformed.z, ${(CITY.y + CITY.kerb).toFixed(2)} + transformed.y, at.y + e.y * transformed.x + f.y * transformed.z); objectNormal = vec3(e.x * objectNormal.x + f.x * objectNormal.z, objectNormal.y, e.y * objectNormal.x + f.y * objectNormal.z); vNormal = normalize((viewMatrix * vec4(objectNormal, 0.)).xyz); }` , color: 'laid(vS.w, vL, oN, diffuseColor.rgb, rough, h);' } });
+    const mat = pbr({ vertexColors: true, tint: 3 });
     this.people = ['men', 'women'].map(k => { const g = this.figure(k === 'women'), n = 240, m = new THREE.InstancedMesh(g, mat, n), at = (name, q) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * q), q); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }, one = new THREE.Matrix4(); for (let i = 0; i < n; i++) m.setMatrixAt(i, one); const o = { m, k, n, tint: at('tint', 3), way: at('way', 4), home: at('home', 2) }; m.frustumCulled = false; m.receiveShadow = false; m.castShadow = false; m.count = 0; all.add(m); return o; });
   },
 

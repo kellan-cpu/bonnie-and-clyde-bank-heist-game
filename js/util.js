@@ -141,6 +141,8 @@ function solid(P, I) {
 
 /* ---------- Batch: bake many coloured shapes into one mesh ---------- */
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n3 = new THREE.Matrix3();
+/* a thing that stands there once is drawn as a herd of one, so that it can share its shader with the things there are many of */
+const _one = new THREE.InstancedBufferAttribute(new Float32Array(new THREE.Matrix4().elements), 16), lone = (g, m = MAT.vc) => { const q = new THREE.Mesh(g, m); return m.tint && !m.look ? Object.assign(q, { isInstancedMesh: true, instanceMatrix: _one, instanceColor: null, count: 1 }) : q; };
 class Batch {
   constructor() { this.P = []; this.N = []; this.C = []; this.I = []; this.st = [new THREE.Matrix4()]; }
   get empty() { return !this.I.length; }
@@ -195,7 +197,7 @@ class Batch {
     return g;
   }
   mesh(mat = MAT.vc, cast = true, receive = true) {
-    const m = new THREE.Mesh(this.geometry(), mat);
+    const m = lone(this.geometry(), mat);
     m.castShadow = cast; m.receiveShadow = receive;
     return m;
   }
@@ -210,10 +212,13 @@ const Signs = {
     this.g = this.cv.getContext('2d');
     this.tex = new THREE.CanvasTexture(this.cv);
     this.tex.anisotropy = 4; this.tex.encoding = THREE.sRGBEncoding;
-    this.mat = pbr({ map: this.tex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-    this.cut = pbr({ map: this.tex, side: THREE.DoubleSide, alphaTest: .4 });
+    this.mat = this.paper({ map: this.tex, alphaTest: .02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    this.cut = this.paper({ map: this.tex, alphaTest: .4 });
     this.plain = plain({ map: this.tex, color: 0xefe9da, side: THREE.DoubleSide, alphaTest: .4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   },
+  /* anything with letters on it. neon: they shine after dark */
+  paper: (o, neon = 0) => pbr(Object.assign({ side: THREE.DoubleSide, look: { key: 'sign', dry: true, uniforms: { uNeon: { value: neon } }, common: 'uniform float uNeon;', color: 'if (uNeon > .5) rough = .45; else if (uFine > .5) diffuseColor.rgb *= .93 + .14 * vn2(vO.xz * 1.3 + vO.y);',
+    lit: 'if (uGlow * uNeon > 0.) { float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); reflectedLight.indirectDiffuse += diffuseColor.rgb * smoothstep(.1, .6, l) * uGlow * 2.6; }' } }, o)),
   /* reserve w×h pixels, let draw() paint them, return the uv rectangle */
   art(w, h, draw) {
     if (this.x + w + 4 > this.size) { this.x = 4; this.y += this.row + 6; this.row = 0; }

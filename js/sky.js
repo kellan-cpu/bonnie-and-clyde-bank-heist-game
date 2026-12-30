@@ -16,9 +16,8 @@ const Blit = {
 /* ---------- a block of noise that repeats: billows, cells, smoke and slow weather, one in each channel ---------- */
 const Noise = {
   N: 64, tex: { value: null },
-  bake(gl) {
-    const n = this.N, rt = this.rt = new THREE.WebGL3DRenderTarget(n, n, n), t = rt.texture, z = { value: 0 }; rt.depthBuffer = false; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
-    const m = Blit.mat(`uniform float z;
+  paint() {
+    this.z = { value: 0 }; this.mat = Blit.mat(`uniform float z;
       vec3 h33(ivec3 p, int n) { p = ((p % n) + n) % n; uvec3 v = uvec3(p + n * 7) * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return vec3(v) * (1. / 4294967295.); }
       float cells(vec3 p, int n) { p *= float(n); ivec3 i = ivec3(floor(p)); vec3 f = fract(p); float d = 9.; for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int w = -1; w < 2; w++) { ivec3 o = ivec3(x, y, w); vec3 r = vec3(o) + h33(i + o, n) - f; d = min(d, dot(r, r)); } return clamp(1. - sqrt(d), 0., 1.); }
       float grad(ivec3 i, vec3 f, int n) { return dot(h33(i, n) * 2. - 1., f); }
@@ -26,8 +25,11 @@ const Noise = {
         return mix(mix(mix(grad(i, f, n), grad(i + o.yxx, f - vec3(1, 0, 0), n), w.x), mix(grad(i + o.xyx, f - vec3(0, 1, 0), n), grad(i + o.yyx, f - vec3(1, 1, 0), n), w.x), w.y), mix(mix(grad(i + o.xxy, f - vec3(0, 0, 1), n), grad(i + o.yxy, f - vec3(1, 0, 1), n), w.x), mix(grad(i + o.xyy, f - vec3(0, 1, 1), n), grad(i + o.yyy, f - 1., n), w.x), w.y), w.z); }
       float fbm(vec3 p, int n) { return smoke(p, n) + .5 * smoke(p, n * 2) + .25 * smoke(p, n * 4) + .125 * smoke(p, n * 8); }
       void main() { vec3 p = vec3(u, z); float s = .5 + .75 * fbm(p, 4), a = cells(p, 4), b = cells(p, 8), c = cells(p, 16), w = a * .625 + b * .25 + c * .125;
-        gl_FragColor = clamp(vec4(mix(s, 1., w) - .55 * (1. - w), w * 1.25, s, .5 + .85 * (smoke(p, 2) + .5 * smoke(p, 5) + .25 * smoke(p, 9))), 0., 1.); }`, { z });
-    for (let i = 0; i < n; i++) { z.value = (i + .5) / n; Blit.run(gl, m, rt, i); } gl.setRenderTarget(null); this.tex.value = t; m.dispose();
+        gl_FragColor = clamp(vec4(mix(s, 1., w) - .55 * (1. - w), w * 1.25, s, .5 + .85 * (smoke(p, 2) + .5 * smoke(p, 5) + .25 * smoke(p, 9))), 0., 1.); }`, { z: this.z });
+  },
+  bake(gl) {
+    const n = this.N, rt = this.rt = new THREE.WebGL3DRenderTarget(n, n, n), t = rt.texture; rt.depthBuffer = false; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+    for (let i = 0; i < n; i++) { this.z.value = (i + .5) / n; Blit.run(gl, this.mat, rt, i); } gl.setRenderTarget(null); this.tex.value = t; this.mat.dispose();
   }
 };
 
@@ -88,17 +90,17 @@ const Sky = {
         }
         gl_FragColor = vec4(S * .5, A, F, 1. - T);
       }`, airUniforms({ uN: Noise.tex, uOff: { value: new THREE.Vector2(5200, 900) }, uTo: { value: new THREE.Vector3(0, 1, 0) }, uHow: { value: new THREE.Vector4(.5, 40, 5, 0) } }));
-    this.maps = [0, 1].map(() => null); this.now = 0; this.size(1024, 256, 40);
+    this.maps = [null, null]; this.now = 0; this.fresh = true; this.size(1024, 256, 40);
   },
   /* how large the picture of the clouds is, and how many steps each ray takes */
   size(w, h, steps) {
-    if (this.w === w) { this.march.uniforms.uHow.value.y = steps; return; } this.w = w; this.h = h; this.march.uniforms.uHow.value.y = steps;
-    this.maps.forEach(m => m && m.dispose()); this.maps = [0, 1].map(() => { const t = Blit.target(w, h, { type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping }); t.scissorTest = true; return t; }); this.fresh = true; this.tile = 0;
+    this.march.uniforms.uHow.value.y = steps; if (this.w === w) return; this.w = w; this.h = h;
+    if (!this.fresh && this.tile < this.tiles) this.begin(1 - this.now); /* the one on show stays up until the next, of the new size, is finished: painting all of it at once would hold up the game */
   },
   tiles: 96, t: 0, cover: .5, off: new THREE.Vector2(5200, 900),
   /* all of it at once: behind the loading bar, and when the hour is changed at a stroke */
   whole(gl) { if (!this.march) return; const U = this.U; this.begin(0); this.paint(gl, 0, 0, this.tiles); U.uCa.value = U.uCb.value = this.maps[0].texture; this.born = [this.t, this.t]; this.now = 0; U.uCt.value.set(0, 0, 0, 1); this.fresh = false; this.begin(1); this.compose(gl); },
-  begin(i) { this.on = i; this.tile = 0; this.march.uniforms.uHow.value.x = this.cover; this.march.uniforms.uTo.value.copy(AIR.at.value).setY(Math.max(.16, AIR.at.value.y)).normalize(); this.march.uniforms.uOff.value.copy(this.off).addScaledVector(this.U.uWind.value, -this.t); this.start = this.t; },
+  begin(i) { let m = this.maps[i]; if (!m || m.width !== this.w) { if (m) m.dispose(); m = this.maps[i] = Blit.target(this.w, this.h, { type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping }); m.scissorTest = true; } this.on = i; this.tile = 0; this.march.uniforms.uHow.value.x = this.cover; this.march.uniforms.uTo.value.copy(AIR.at.value).setY(Math.max(.16, AIR.at.value.y)).normalize(); this.march.uniforms.uOff.value.copy(this.off).addScaledVector(this.U.uWind.value, -this.t); this.start = this.t; },
   paint(gl, i, a, b) {
     const m = this.maps[i], N = 16, M = this.tiles / N, auto = gl.autoClear, sh = gl.shadowMap.autoUpdate; gl.autoClear = false; gl.shadowMap.autoUpdate = false;
     for (let k = a; k < b; k++) { const x = k % N, y = k / N | 0, x0 = Math.round(x * this.w / N), y0 = Math.round(y * this.h / M); m.scissor.set(x0, y0, Math.round((x + 1) * this.w / N) - x0, Math.round((y + 1) * this.h / M) - y0); Blit.run(gl, this.march, m); }
