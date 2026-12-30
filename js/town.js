@@ -52,7 +52,7 @@ const Errand = {
     yield* this.walk(man, px + out * .95, -11.5, 3.2);
     /* a hose from the pump to the back of the car */
     const s = Math.sin(c.yaw), q = Math.cos(c.yaw), a = new THREE.Vector3(px, 1.75, -11.3), b = new THREE.Vector3(c.x - s * 2, .95, c.z - q * 2), d = a.distanceTo(b);
-    if (d < 9) { const m = a.clone().lerp(b, .5); m.y = Math.max(.1, 1 - d * .18); this.hose = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, .04, 6), toon({ color: PAL.ink })); this.hose.castShadow = true; Game.world.add(this.hose); }
+    if (d < 9) { const m = a.clone().lerp(b, .5); m.y = Math.max(.1, 1 - d * .18); this.hose = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, .04, 6), pbr({ stuff: 'rubber', color: PAL.ink })); this.hose.castShadow = true; Game.world.add(this.hose); }
     UI.now('Attendant', 'Some automobile. Is it new?', 2); let glug = 0;
     yield* this.work(man, 2.5, 'work', px, -11.6, u => { glass.scale.y = 1 - u * .82; if (u > glug) { glug += .16; Sound.tone(150 + u * 90, .16, { to: 95, v: .16 }); } });
     this.dropHose(); UI.now('Clyde', 'New to me.', 1.8);

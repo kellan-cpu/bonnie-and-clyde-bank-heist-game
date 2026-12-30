@@ -112,7 +112,7 @@ const Chase = {
     const r = rng(5); this.cows = Array.from({ length: 8 }, (_, i) => { const m = new THREE.Mesh(cowGeo(r), MAT.vc); m.castShadow = true; w.add(m); return { m, x: 0, z: 0, r: .85, kind: 'cow' }; });
     const ng = new Batch(); for (let i = 0; i < 34; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 2.3; ng.bar(Math.cos(a) * d, .02, Math.sin(a) * d, Math.cos(a) * d + (r() - .5) * .3, .12, Math.sin(a) * d + (r() - .5) * .3, .022, i % 3 ? 0x59636a : PAL.chrome, 4); } const geo = ng.geometry(); this.nailM = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(geo, MAT.vc); m.visible = false; w.add(m); return m; });
     this.men = this.block.men.map((q, i) => { const p = Cast.person('block' + i, i === 1 ? LOOKS.marshal : townLook(rng(60 + i)), ['gun']); return p; });
-    this.spark = new Puffs(24, 0xfff0b8); w.add(this.spark.mesh);
+    this.spark = new Puffs(24, 0xfff0b8); Game.air.add(this.spark.mesh);
     const f = (id, k, seed, over) => new Hunter(id, k, [townLook(rng(seed)), townLook(rng(seed + 1))], over); this.pack = [new Hunter('law', 'marshal', [LOOKS.marshal, townLook(rng(3))]), f('p1', 'modelA', 21, { paint: 0x59606a }), f('p2', 'coupe', 31, { paint: 0x2f5f68 }), f('p3', 'marshal', 41, { paint: 0x4a3a2c, light: 0, trim: PAL.cream }), f('p4', 'modelA', 51, { paint: 0x8a7a55 })];
     /* a farmer coming the other way */
     { const q = []; for (let s = sx(1255, 690); s > 340; s -= 14) { const p = H.at(s, 1.7); q.push([p.x, p.z]); } this.onRoad = new Road('on', 'x', 2, q, { curve: 1 }); this.farmer = { car: null }; }
@@ -158,7 +158,7 @@ const Chase = {
   },
   shotAt(h, d) {
     const k = h.car, c = this.car, s = Math.sin(k.yaw), q = Math.cos(k.yaw); Sound.shot(d + 25); Puff.emit(k.x + s * 1.2 - q * .95, k.y + 1.35, k.z + q * 1.2 + s * .95, s * 3, .6, q * 3, .26, .4, 0xfff3cc);
-    const p = clamp(.62 - d / 110 - Math.abs(c.vl) * .06 - Math.abs(c.yr) * .35, .06, .6); if (Math.random() < p) { this.hurt(2.4); Sound.ping(); this.spark.emit(c.x - Math.sin(c.yaw) * 2, c.y + .9, c.z - Math.cos(c.yaw) * 2, 0, 2, 0, .22, .25, 0xfff0b8); this.once('shot', () => UI.now('Bonnie', "That was the back glass. They're shooting at the car!")); }
+    const p = clamp(.62 - d / 110 - Math.abs(c.vl) * .06 - Math.abs(c.yr) * .35, .06, .6); if (Math.random() < p) { this.hurt(2.4); Sound.ping(); this.spark.emit(c.x - Math.sin(c.yaw) * 2, c.y + .9, c.z - Math.cos(c.yaw) * 2, 0, 2, 0, .22, .25, 0xfff0b8); Motes.sparks(c.x - Math.sin(c.yaw) * 2, c.y + .9, c.z - Math.cos(c.yaw) * 2, c.vx, c.vz, 14); this.once('shot', () => UI.now('Bonnie', "That was the back glass. They're shooting at the car!")); }
   },
   /* a posse car is finished */
   lost(h, why) {
@@ -174,7 +174,7 @@ const Chase = {
   /* ================= train ================= */
   placeTrain(dt) {
     const T = this.train; T.x += T.v * dt; T.step(T.v * dt); T.root.position.set(T.x, TRACK_Y, TRACK_Z); T.tail = T.x - T.len; T.block = T.x > CROSS_X - 9 && T.tail < CROSS_X + 7;
-    if (!T.root.visible) return; this.smoke += dt * (8 + T.v * .35) * (T.hard ? 1.7 : 1); while (this.smoke > 1) { this.smoke--; if (Math.hypot(T.x - this.car.x, TRACK_Z - this.car.z) < 420) Puff.emit(T.x - 2.1 + (Math.random() - .5) * .4, TRACK_Y + 4.3, TRACK_Z, T.v * .42 + Math.random(), 4.4 + Math.random() * 2, -1 + Math.random() * .8, .8 + Math.random() * .9, 1.5 + Math.random() * 1.1, Math.random() < .3 ? 0x8a8d84 : T.hard ? 0x3f4744 : 0x626a66); }
+    if (!T.root.visible) return; if (Math.hypot(T.x - Rig.cam.position.x, TRACK_Z - Rig.cam.position.z) < 300) Motes.train(T, dt); this.smoke += dt * (8 + T.v * .35) * (T.hard ? 1.7 : 1); while (this.smoke > 1) { this.smoke--; if (Math.hypot(T.x - this.car.x, TRACK_Z - this.car.z) < 420) Puff.emit(T.x - 2.1 + (Math.random() - .5) * .4, TRACK_Y + 4.3, TRACK_Z, T.v * .42 + Math.random(), 4.4 + Math.random() * 2, -1 + Math.random() * .8, .8 + Math.random() * .9, 1.5 + Math.random() * 1.1, Math.random() < .3 ? 0x8a8d84 : T.hard ? 0x3f4744 : 0x626a66); }
   },
   runTrain(dt) {
     const T = this.train, c = this.car; if (!T.root.visible) return;
@@ -254,7 +254,7 @@ const Chase = {
     if (this.bale > 0 && this.bale < 4) { this.bale += dt; this.dropBales(this.bale); if (this.bale > .45) this.baleWall.off = false; }
 
     this.story(s, dt); if (this.over) return; this.hud(dt, s, gap);
-    car.dust(dt, Puff); this.pack.forEach(h => { if (h.state === 'off') return; h.car.dust(dt, Puff, .7); if (h.steam > 0) { h.steam -= dt; if (Math.random() < dt * 16) Puff.emit(h.car.x + Math.sin(h.car.yaw) * 1.7, h.car.y + 1.2, h.car.z + Math.cos(h.car.yaw) * 1.7, h.car.vx * .4, 2.4, h.car.vz * .4, .5 + Math.random() * .5, 1.1, 0xf4f6ee); } }); this.spark.step(dt);
+    car.dust(dt, Puff); if (this.t < 40 && Game.carry.take > 0 && car.speed > 9 && Math.random() < dt * 1.1) Motes.bills(car.x - Math.cos(car.yaw) * .9, car.y + 1.3, car.z + Math.sin(car.yaw) * .9, car.vx * .7, car.vz * .7, 1 + Math.random() * 2.5 | 0); /* not every bag was shut */ this.pack.forEach(h => { if (h.state === 'off') return; h.car.dust(dt, Puff, .7); if (h.steam > 0) { h.steam -= dt; if (Math.random() < dt * 16) Puff.emit(h.car.x + Math.sin(h.car.yaw) * 1.7, h.car.y + 1.2, h.car.z + Math.cos(h.car.yaw) * 1.7, h.car.vx * .4, 2.4, h.car.vz * .4, .5 + Math.random() * .5, 1.1, 0xf4f6ee); } }); this.spark.step(dt);
     if (this.cond < this.max * .35) { this.steam = (this.steam || 0) + dt * 9; while (this.steam > 1) { this.steam--; Puff.emit(car.x + Math.sin(car.yaw) * 1.7, car.y + 1.1, car.z + Math.cos(car.yaw) * 1.7, car.vx * .6, 1.8, car.vz * .6, .3 + Math.random() * .3, .7, 0xeef0e6); } }
     /* a look across at the engine as you draw level */
     const T = this.train, by = T.x - car.x, look = !this.crossed && !Game.calm && car.x > 200 && Math.abs(car.z) < 9 ? smooth(78, 34, by) * smooth(-24, -4, by) * -.34 : 0; this.glance = damp(this.glance, look, 2.4, dt);

@@ -14,37 +14,42 @@ const CARDS = {
 };
 
 const Game = {
-  part: 0, cp: 0, state: 'boot', carry: freshCarry(), saved: {}, muted: false, calm: false, slowT: 0, slowK: 1, best: {}, open: 1, album: {}, roam: {},
+  part: 0, cp: 0, state: 'boot', carry: freshCarry(), saved: {}, muted: false, calm: false, slowT: 0, slowK: 1, best: {}, open: 1, album: {}, roam: {}, picture: 'auto',
 
   /* ================= boot ================= */
   async boot(hot = {}) {
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.load(); if (hot.open) this.open = Math.max(this.open, hot.open); this.tidy(Object.assign({}, hot.album, this.album), Object.assign({}, hot.roam, this.roam));
     const bar = (t, f) => { $('load-t').textContent = t; $('load-b').style.width = Math.round(f * 100) + '%'; }, rest = () => new Promise(r => setTimeout(r, 0));
-    let gl = null; try { gl = this.gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { return this.broken('This game needs WebGL, and the browser would not start it. Try another browser, or turn on hardware acceleration in its settings.'); }
-    gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = 'The graphics driver stopped. Reload the page to carry on; finished parts are saved.'; if (!this.covered) this.broken(this.lost); /* never over a page someone is reading */ });
+    let gl = null; try { gl = this.gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); if (!gl.capabilities.isWebGL2) throw 0; } catch (e) { return this.broken('This game needs WebGL 2, and the browser would not start it. Try another browser, or turn on hardware acceleration in its settings.'); }
+    Film.init(gl); gl.debug.checkShaderErrors = false; /* asking about each shader as it is made would make them queue up */
+    gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = 'The graphics driver stopped. Reload the page to carry on; finished parts are saved.'; if (!this.covered) this.broken(this.lost); /* never over a page someone is reading */ });
     await Promise.race([Promise.all(['700 20px Jost', '400 20px Limelight', '800 20px Jost', '600 20px Jost', '400 20px "League Gothic"'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 4500))]);
-    const w = this.world = new THREE.Scene(); Signs.init(); World.init(w); Rig.cam = new THREE.PerspectiveCamera(58, 1, .4, 2400);
+    const w = this.world = new THREE.Scene(), air = this.air = new THREE.Scene(); Signs.init(); World.init(w); Rig.cam = new THREE.PerspectiveCamera(58, 1, .4, 9000);
     for (const [t, f] of World.build()) { bar(t, f * .8); await rest(); }
-    bar('Counting the drawers', .84); await rest(); Puff = new Puffs(260, 0xe9d6a6); w.add(Puff.mesh); Debris.init(w); Chase.setup(); await rest(); Roam.setup(); await rest(); bar('Dialing the vault', .92); await rest(); Bank.build(); bar('Starting the Oldsmobile', 1); await rest();
-    Input.init(); UI.init(); Mirror.init(); this.wire(); Quality.start(); this.resize(); addEventListener('resize', () => this.resize()); this.warm();
+    bar('Counting the drawers', .84); await rest(); Noise.bake(gl); Sky.build(gl, w); await rest(); Puff = new Puffs(260, 0xe9d6a6); air.add(Puff.mesh); Debris.init(w); Motes.init(w); Chase.setup(); await rest(); Roam.setup(); await rest(); bar('Dialing the vault', .92); await rest(); Bank.build(); bar('Starting the Oldsmobile', .94); await rest();
+    Input.init(); UI.init(); Mirror.init(); this.wire(); Quality.start(); this.resize(); addEventListener('resize', () => this.resize()); await this.warm(f => bar('Starting the Oldsmobile', .94 + .06 * f));
     $('loading').hidden = true; this.title(); this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
     window.claude?.hot?.snapshot?.(() => ({ open: this.open, album: this.album, roam: this.roam }));
   },
-  /* behind the loading bar, make the graphics card build what it would otherwise stop to build in the middle of play: every shader, the inside of the bank, the red edge of a hit, and one throwaway press photo */
-  warm() { const gl = this.gl; gl.compile(this.world, Rig.cam); gl.render(Bank.scene, Bank.cam); Hurt.k = .01; Hurt.draw(gl); Hurt.k = 0; this.crop().getContext('2d').getImageData(0, 0, 1, 1); },
+  /* behind the loading bar: hand the graphics card every shader at once, so that it can work on several at a time, and wait until they are done. Then find the picture level that fits, and draw
+     what the game would otherwise stop to prepare in the middle of play: the inside of the bank, the red edge of a hit, and one throwaway press photo */
+  async warm(tell) {
+    const gl = this.gl, g = gl.getContext(), done = g.getExtension('KHR_parallel_shader_compile'); Title.enter(); [[this.world, Rig.cam], [this.air, Rig.cam], [Bank.scene, Bank.cam], [Bank.air, Bank.cam]].forEach(q => gl.compile(...q));
+    if (done) for (let i = 0; i < 500; i++) { const all = gl.info.programs, n = all.filter(p => g.getProgramParameter(p.program, done.COMPLETION_STATUS_KHR)).length; tell(n / all.length); if (n === all.length) break; await new Promise(r => setTimeout(r, 40)); }
+    Sky.step(gl, 0); Quality.gauge(() => this.look(Rig.cam)); Bank.picture(gl); Hurt.k = .01; Hurt.draw(gl); Hurt.k = 0; this.crop().getContext('2d').getImageData(0, 0, 1, 1); },
   broken(t) { $('loading').hidden = false; $('load-t').textContent = t; $('load-bar').hidden = true; this.state = 'broken'; },
-  resize() { const w = innerWidth, h = innerHeight; if (!this.gl) return; this.gl.setSize(w, h, false); Rig.cam.aspect = w / h; Rig.cam.updateProjectionMatrix(); Rig.fov = 0; if (Bank.scene) Bank.resize(); Mirror.place(); UI.place(); this.lifted = -1; if (this.state === 'title') Title.frame(0); if (this.state === 'garage') Roam.preview(0); if (this.state === 'pause' && this.part === 4 && !$('pause').hidden) UI.county($('county')); },
+  resize() { const w = innerWidth, h = innerHeight; if (!this.gl) return; Quality.fit(); this.gl.setSize(w, h, false); Film.fit(this.gl.domElement.width, this.gl.domElement.height, Quality.level); Rig.cam.aspect = w / h; Rig.cam.updateProjectionMatrix(); Rig.fov = 0; if (Bank.scene) Bank.resize(); Mirror.place(); UI.place(); this.lifted = -1; if (this.state === 'title') Title.frame(0); if (this.state === 'garage') Roam.preview(0); if (this.state === 'pause' && this.part === 4 && !$('pause').hidden) UI.county($('county')); },
   /* short phones: slide the picture up so the thumbs and the talk do not cover the car */
   lift() { if (this.state === 'garage' || (this.part === 4 && Roam.from)) return; /* the garage frames its own picture */ const on = (this.part === 1 || this.part > 2) && !Cut.on && !(this.part === 4 && Roam.shot) && Input.touch && innerHeight > innerWidth && innerWidth < 761, k = on ? clamp(276 / innerHeight - .33, 0, .14) : 0; if (k === this.lifted) return; this.lifted = k; if (k) Rig.cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * k, innerWidth, innerHeight); else { Rig.cam.clearViewOffset(); Rig.cam.aspect = innerWidth / innerHeight; Rig.cam.updateProjectionMatrix(); } },
 
   /* ================= saving (this browser only) ================= */
-  load() { try { const s = JSON.parse(localStorage.getItem('stuart-1934') || '{}'); this.best = s.best || {}; this.open = clamp(s.open || 1, 1, 3); this.muted = !!s.muted; this.tidy(s.album, s.roam); } catch (e) { /* storage is off; play on */ } },
+  load() { try { const s = JSON.parse(localStorage.getItem('stuart-1934') || '{}'); this.best = s.best || {}; this.open = clamp(s.open || 1, 1, 3); this.muted = !!s.muted; this.picture = s.picture === 'best' || s.picture === 'fast' ? s.picture : 'auto'; this.tidy(s.album, s.roam); } catch (e) { /* storage is off; play on */ } },
   /* only what the free drive knows: which pictures were taken, in what car, at what hour, and a few records */
   tidy(a, r) { this.album = {}; this.roam = {}; SPOTS.forEach(({ id }) => { const v = a && a[id]; if (Array.isArray(v) && RIDES.some(q => q.id === v[0]) && HOURS.some(q => q[0] === v[1])) this.album[id] = [v[0], v[1]]; }); if (r) { ['top', 'jump', 'close', 'hop', 'beat', 'lost', 'tickets', 'runs'].forEach(k => { if (r[k] > 0 && r[k] < 1e6) this.roam[k] = +r[k]; }); ['car', 'hour'].forEach(k => { if (typeof r[k] === 'string') this.roam[k] = r[k]; }); } },
-  save() { try { localStorage.setItem('stuart-1934', JSON.stringify({ best: this.best, open: this.open, muted: this.muted, album: this.album, roam: this.roam })); } catch (e) { /* same */ } },
+  save() { try { localStorage.setItem('stuart-1934', JSON.stringify({ best: this.best, open: this.open, muted: this.muted, picture: this.picture, album: this.album, roam: this.roam })); } catch (e) { /* same */ } },
 
   /* ================= screens ================= */
-  screen(id) { this.covered = id === 'paper' || id === 'story' || id === 'album'; if (this.lost && !this.covered && this.state !== 'broken') this.broken(this.lost); document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== id; }); document.body.classList.toggle('menu', !!id); Input.playing = !id; Input.aim(null); if (id) { const e = $(id); e.scrollTop = 0; const b = e.querySelector('[data-first]') || e.querySelector('button'); if (b) Input.pad ? Input.aim(b) : b.focus({ preventScroll: true }); } },
+  screen(id) { this.covered = id === 'paper' || id === 'story' || id === 'album'; if (this.lost && !this.covered && this.state !== 'broken') this.broken(this.lost); document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== id; }); document.body.classList.toggle('menu', !!id); Input.playing = !id; Input.aim(null); if (id) { const e = $(id); e.scrollTop = 0; const b = e.querySelector('[data-first]') || e.querySelector('button'); if (b) Input.pad ? Input.aim(b) : Input.focus(b); } },
   wire() {
     const on = (id, fn) => $(id).addEventListener('click', () => { Sound.start(); Sound.ui(); fn(); });
     on('b-start', () => this.fresh(1)); on('b-help', () => { this.helpFrom = 'title'; this.screen('help'); }); on('b-help2', () => { this.helpFrom = 'pause'; this.screen('help'); }); on('b-back', () => this.screen(this.helpFrom)); on('b-card', () => this.begin());
@@ -52,8 +57,10 @@ const Game = {
     ['b-free', 'b-free2', 'b-garage'].forEach(id => on(id, () => this.garage())); on('b-drive', () => this.drive()); on('b-gback', () => this.title()); on('b-galbum', () => Album.open('garage')); on('b-album', () => Album.open('pause')); on('b-aback', () => this.screen(Album.from)); on('b-print', () => this.keep());
     document.querySelectorAll('[data-hour]').forEach(b => b.addEventListener('click', () => { Sound.ui(); Roam.clock(b.dataset.hour); Roam.lights(); this.ambient(0); this.hours(); }));
     on('skip', () => { Cut.skip = true; }); document.querySelectorAll('[data-sound]').forEach(b => b.addEventListener('click', () => { Sound.start(); this.mute(); })); document.querySelectorAll('#parts [data-part]').forEach(b => b.addEventListener('click', () => { Sound.start(); Sound.ui(); this.fresh(+b.dataset.part); })); this.soundLabel();
+    on('b-look', () => { this.picture = { auto: 'best', best: 'fast', fast: 'auto' }[this.picture]; this.save(); this.lookLabel(); Quality.choose(); this.draw(); }); this.lookLabel();
   },
   mute() { this.muted = !this.muted; Sound.setMute(this.muted); this.soundLabel(); this.save(); },
+  lookLabel() { $('b-look').textContent = 'Picture: ' + { auto: 'automatic', best: 'best', fast: 'fastest' }[this.picture]; },
   soundLabel() { document.querySelectorAll('[data-sound]').forEach(b => { b.textContent = this.muted ? 'Sound: off' : 'Sound: on'; b.setAttribute('aria-pressed', String(!this.muted)); }); },
   title() {
     this.leavePart(); this.part = 0; this.state = 'title'; Cut.on = false; UI.reset(); UI.mode('title'); Title.enter(); this.screen('title'); Sound.hush(false); Sound.music('title');
@@ -99,23 +106,27 @@ const Game = {
     requestAnimationFrame(q => this.frame(q)); let dt = (t - this.last) / 1000; this.last = t; if (this.state === 'broken') return; if (this.covered) { Input.poll(); Input.menu(clamp(dt, .001, .05)); return Input.endFrame(); } /* a page of print hides the whole picture */ Quality.watch(dt); dt = clamp(dt, .001, .05); this.tick(dt); this.draw();
   },
   tick(dt) {
-    Input.poll(); if (!Input.playing) Input.menu(dt); if (this.slowT > 0) { this.slowT -= dt; dt *= this.slowK; }
+    this.aged = (this.aged || 0) + dt; AIR.time.value = (AIR.time.value + dt) % 3600; Input.poll(); if (!Input.playing) Input.menu(dt); if (this.slowT > 0) { this.slowT -= dt; dt *= this.slowK; }
     if (this.state === 'play') this.step(dt); else if (this.state === 'title') Title.frame(dt); else if (this.state === 'garage') Roam.preview(dt); else if (this.state === 'print' && performance.now() > this.clear && Input.hit('use')) this.keep(); else if (this.state === 'pause' && this.part === 4 && Day.k < 1) { Day.step(dt); Roam.lights(); this.ambient(0); } /* the hour changes behind the map */ else if (this.state === 'fail' && this.part !== 2) this.ambient(dt);
     Input.endFrame();
   },
   step(dt) {
     UI.step(dt); this.clock = (this.clock || 0) + dt; const p = PARTS[this.part]; if (Cut.on) Cut.step(dt); else if (p) p.step(dt); if (this.part !== 2 || Cut.on) this.ambient(dt);
   },
-  ambient(dt) { World.tip(dt); Puff.step(dt, Rig.cam); Debris.step(dt); Markers.step(this.clock || 0); const c = Rig.cam.position, d = Rig.cam.getWorldDirection(_dir), k = 42; World.follow(c.x + d.x * k, World.ground(c.x, c.z).y, c.z + d.z * k, dt, Rig.cam); },
+  ambient(dt) { World.tip(dt); Puff.step(dt, Rig.cam); Motes.step(dt, Rig.cam, this.movers()); Debris.step(dt); Markers.step(this.clock || 0); const c = Rig.cam.position, d = Rig.cam.getWorldDirection(_dir), k = 42; World.follow(c.x + d.x * k, World.ground(c.x, c.z).y, c.z + d.z * k, dt, Rig.cam); },
+  /* everything near enough to stir the leaves */
+  movers() { const L = [], c = Rig.cam.position, p = PARTS[this.part], add = q => { if (q && q.vx !== undefined && Math.abs(q.x - c.x) < 60 && Math.abs(q.z - c.z) < 60) L.push(q); }; if (p) { add(p.car); if (p.pack) p.pack.forEach(h => add(h.car)); if (p === Roam) add(Law.car); } const T = Chase.train; if (T && T.root.visible) for (let k = 0; k < 3; k++) add({ x: T.x - 4 - k * 9, y: TRACK_Y, z: TRACK_Z, vx: T.v, vz: 0 }); return L; },
   draw() {
     UI.settle(); const gl = this.gl, indoors = this.part === 2 && !Cut.on; if (this.wantPhoto && --this.wantPhoto === 0) this.shoot(); this.lift();
-    if (indoors) gl.render(Bank.scene, Bank.cam); else { gl.render(this.world, Rig.cam); if (this.state === 'play' && !Cut.on && (this.part === 3 || (this.part === 4 && Law.state === 'chase' && !Roam.shot && !Roam.from))) Mirror.draw(gl); else Mirror.hide(); if (this.part === 3 && !Cut.on) Hurt.draw(gl); }
+    Sky.step(gl, this.aged || 0); Water.step(this.aged || 0); this.aged = 0; if (indoors) Bank.picture(gl); else { this.look(Rig.cam); if (this.state === 'play' && !Cut.on && (this.part === 3 || (this.part === 4 && Law.state === 'chase' && !Roam.shot && !Roam.from))) Mirror.draw(gl); else Mirror.hide(); if (this.part === 3 && !Cut.on) Hurt.draw(gl); }
   },
+  /* one picture of the country, on the whole page or on a part of it */
+  look(cam, view) { const p = PARTS[this.part], c = p && p.car; Plants.place(cam, Mirror.shown ? 420 : 0); Meadow.step(this.gl, cam, c && c.x !== undefined ? c : null); Film.draw(this.gl, this.world, cam, this.air, { sun: World.sun, view }); },
   /* one frame from a camera set down beside the crossing, wide enough for both the car and the engine */
   shoot() {
-    const gl = this.gl, cam = this.pcam || (this.pcam = new THREE.PerspectiveCamera(44, 1.5, .4, 2400)), c = Chase.car, T = Chase.train, at = Chase.hop && !Chase.crossed ? c.x : CROSS_X, x = at + 15, z = TRACK_Z + 17, a = Math.atan2(c.x - x, c.z - z), b = Math.atan2(Math.max(T.x, at - 90) - x, TRACK_Z - z), d = wrapA(b - a), m = a + d * .5, h = clamp(Math.abs(d) + .34, .62, 1.2);
+    const gl = this.gl, cam = this.pcam || (this.pcam = new THREE.PerspectiveCamera(44, 1.5, .4, 9000)), c = Chase.car, T = Chase.train, at = Chase.hop && !Chase.crossed ? c.x : CROSS_X, x = at + 15, z = TRACK_Z + 17, a = Math.atan2(c.x - x, c.z - z), b = Math.atan2(Math.max(T.x, at - 90) - x, TRACK_Z - z), d = wrapA(b - a), m = a + d * .5, h = clamp(Math.abs(d) + .34, .62, 1.2);
     cam.aspect = innerWidth / innerHeight; cam.fov = 2 * Math.atan(Math.tan(h / 2) / Math.min(cam.aspect, 4 / 3)) * 180 / Math.PI; cam.position.set(x, World.ground(x, z).y + 1.7, z); cam.lookAt(x + Math.sin(m) * 40, cam.position.y + 2.6, z + Math.cos(m) * 40); cam.updateProjectionMatrix();
-    const v = Markers.list.map(q => q.g.visible); Markers.list.forEach(q => { q.g.visible = false; }); World.sky.position.copy(cam.position); gl.render(this.world, cam); Markers.list.forEach((q, i) => { q.g.visible = v[i]; }); this.carry.photo = this.crop();
+    const v = Markers.list.map(q => q.g.visible); Markers.list.forEach(q => { q.g.visible = false; }); this.look(cam); Markers.list.forEach((q, i) => { q.g.visible = v[i]; }); this.carry.photo = this.crop();
   },
   crop() { const s = this.gl.domElement, o = document.createElement('canvas'), r = 4 / 3, w = Math.min(s.width, s.height * r), h = w / r; o.width = 800; o.height = 600; o.getContext('2d').drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, 800, 600); return o; }
 };
@@ -135,19 +146,29 @@ const Title = {
   },
   frame(dt) {
     if (!this.car) return; if (this.asp !== Rig.cam.aspect) this.stage(); this.t += dt; const cam = Rig.cam, k = Game.calm ? 0 : Math.sin(this.t * .16) * .5; this.b.pose('hips', dt || .016, 0); this.c.pose('lean', dt || .016, 0);
-    Rig.clip(.4); cam.position.set(this.x + .788 * k, this.y, this.z + .615 * k); cam.lookAt(this.x + .615 * 50, this.y + (this.tall ? 4.6 : 1.2), this.z - .788 * 50); Rig.fov = 0; if (cam.fov !== this.fov) { cam.fov = this.fov; cam.updateProjectionMatrix(); } World.follow(this.car.x, this.car.y, this.car.z, dt, cam); UI.step(dt);
+    Rig.clip(.4); cam.position.set(this.x + .788 * k, this.y, this.z + .615 * k); cam.lookAt(this.x + .615 * 50, this.y + (this.tall ? 4.6 : 1.2), this.z - .788 * 50); Rig.fov = 0; if (cam.fov !== this.fov) { cam.fov = this.fov; cam.updateProjectionMatrix(); } World.follow(this.car.x, this.car.y, this.car.z, dt, cam); if (dt) Motes.step(dt, cam, []); UI.step(dt);
   }
 };
 
 /* ================= picture quality: starts high, steps down if frames run long ================= */
 const Quality = {
   level: 3, best: 3, from: 3, goal: 1 / 43, lock: false, sum: 0, n: 0, worst: 0, slow: 0, was: 0, rest: 2, st: '', fine: false, fails: [0, 0, 0, 0],
-  start() { if (matchMedia('(pointer: coarse)').matches) this.level = this.best = 2; this.apply(); },
+  /* how many dots a picture may have at each level, and how fine they may be */
+  DOTS: [.5e6, 1.05e6, 1.7e6, 2.7e6], FINE: [.8, 1, 1.4, 2],
+  start() { if (matchMedia('(pointer: coarse)').matches) this.level = this.best = 2; this.choose(); },
+  /* what the player asked for in the pause menu: all of it, as little as possible, or whatever this machine can carry */
+  choose() { const p = Game.picture; if (p !== 'auto' && !this.lock) this.own = this.level; this.lock = p !== 'auto'; this.set(p === 'best' ? this.best : p === 'fast' ? 0 : this.own ?? this.level); },
+  /* behind the loading bar: draw the first view a few times at the second lowest level, wait for the graphics card to finish each one, and begin at the level that fits */
+  gauge(draw) {
+    if (this.lock) { draw(); return; } const g = Game.gl.getContext(), dot = new Uint8Array(4), time = () => { const t = performance.now(); World.tick = 0; draw(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, dot); return performance.now() - t; };
+    this.level = 1; this.apply(); time(); const a = []; while (a.length < 4 && a.reduce((s, v) => s + v, 0) < 500) a.push(time()); const ms = this.took = Math.min(...a); const l = Math.min(this.best, ms < 5 ? 3 : ms < 10 ? 2 : ms < 45 ? 1 : 0); if (l !== 1) { this.level = l; this.apply(); time(); }
+  },
   set(l) { this.level = clamp(l, 0, this.best); this.sum = this.n = this.worst = this.slow = 0; this.fine = false; this.rest = 1.5; this.apply(); },
   apply() {
-    const gl = Game.gl, l = this.level, d = devicePixelRatio || 1; gl.setPixelRatio(Math.min(d, [.7, 1, 1.4, 2][l])); gl.setSize(innerWidth, innerHeight, false); const size = [1024, 1024, 2048, 2048][l];
-    [World.sun, Bank.sun].forEach(s => { if (!s) return; if (s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } } }); if (Game.world.fog) Game.world.fog.far = [640, 860, 1180, 1180][l]; World.sun.castShadow = l > 0; World.tick = 0; Mirror.on = l >= 2; Mirror.place();
+    const gl = Game.gl, l = this.level; this.fit(); gl.setSize(innerWidth, innerHeight, false); const size = [1024, 1024, 2048, 2048][l];
+    [World.sun, Bank.sun].forEach(s => { if (!s) return; if (s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } } }); World.reach = [800, 1200, 1700, 2300][l]; Motes.size(l); AIR.fine.value = l > 0 ? 1 : 0; Film.fit(gl.domElement.width, gl.domElement.height, l); Sky.size(...[[256, 64, 16], [768, 192, 26], [1024, 256, 36], [1536, 384, 48]][l]); World.sun.castShadow = l > 0; World.tick = 0; Mirror.on = l >= 2; Mirror.place();
   },
+  fit() { Game.gl.setPixelRatio(Math.min(devicePixelRatio || 1, this.FINE[this.level], Math.sqrt(this.DOTS[this.level] / Math.max(1, innerWidth * innerHeight)))); },
   /* average the frame time without its longest frame, so one hitch costs nothing, and step down if it runs long */
   watch(dt) {
     const st = Game.state, play = st === 'play'; if (st !== this.st) { this.st = st; this.sum = this.n = this.worst = this.slow = 0; }
@@ -155,11 +176,11 @@ const Quality = {
     /* one very long frame is a hitch or a hidden tab; four in a row are a machine that cannot keep up */
     if (dt > .4) { if (++this.slow > 3 && this.level > 0) { this.fails[this.level]++; this.was = 0; this.set(0); } return; }
     this.slow = 0; if (this.rest > 0) { this.rest -= dt; return; } this.sum += dt; this.worst = Math.max(this.worst, dt); if (++this.n < 50 && (this.sum < 1.4 || this.n < 6)) return;
-    const avg = (this.sum - this.worst) / (this.n - 1); this.sum = this.n = this.worst = 0; this.fine = avg < 1 / 48;
+    const avg = (this.sum - this.worst) / (this.n - 1), goal = Math.max(this.goal, [0, 1 / 27, 1 / 36, 1 / 43][this.level]); this.sum = this.n = this.worst = 0; /* the lower the level, the less there is left to give up, and the slower it may run */ this.fine = avg < 1 / 48;
     /* the last step down made no difference and the picture holds at 30: undo it, and aim for 30 from here on */
     if (this.was && avg > this.was * .93 && Math.abs(avg - 1 / 30) < .0016) { this.fails[this.from]--; this.was = 0; this.goal = 1 / 26; this.set(this.from); return; }
     /* some browsers hold a page at 30 until the first click, so outside play only a really slow picture counts */
-    if (avg > (play ? this.goal : 1 / 20) && this.level > 0) { this.from = this.level; this.was = avg; this.fails[this.level]++; this.set(this.level - (avg > 1 / 8 ? 3 : avg > 1 / 20 ? 2 : 1)); } else this.was = 0;
+    if (avg > (play ? goal : 1 / 20) && this.level > 0) { this.from = this.level; this.was = avg; this.fails[this.level]++; this.set(this.level - (avg > 1 / 8 ? 3 : avg > 1 / 20 ? 2 : 1)); } else this.was = 0;
   },
   /* between parts, win back one level if the last stretch ran at full speed; a level that failed twice stays shut */
   again() { if (!this.lock && this.fine && this.level < this.best && this.fails[this.level + 1] < 2) { this.was = 0; this.set(this.level + 1); } }
@@ -174,7 +195,7 @@ const Mirror = {
   draw(gl) {
     if (!this.on || !this.fits || Input.held.back || (Game.part === 3 && Chase.beat === 2)) return this.hide(); if (!this.shown) { this.shown = true; $('mirror').hidden = false; this.place(); }
     const c = PARTS[Game.part].car, s = Math.sin(c.yaw), k = Math.cos(c.yaw), m = this.cam; m.position.set(c.x - s * 2.6, c.y + 2.3, c.z - k * 2.6); m.lookAt(c.x - s * 40, c.y + .4 + Math.sin(c.pitch) * 30, c.z - k * 40);
-    if ((this.n = (this.n || 0) + 1) % 2) { const f = Game.world.fog.far; Game.world.fog.far = Math.min(f, 420); gl.shadowMap.autoUpdate = false; World.sky.position.copy(m.position); World.sky.scale.setScalar(.2); World.clouds.visible = false; gl.setRenderTarget(this.rt); gl.render(Game.world, m); gl.setRenderTarget(null); World.clouds.visible = true; World.sky.scale.setScalar(1); gl.shadowMap.autoUpdate = true; Game.world.fog.far = f; }
+    if ((this.n = (this.n || 0) + 1) % 2) { gl.shadowMap.autoUpdate = false; AIR.out.value = 1; gl.setRenderTarget(this.rt); gl.render(Game.world, m); gl.setRenderTarget(null); gl.shadowMap.autoUpdate = true; }
     gl.autoClear = false; gl.setViewport(...this.r); gl.render(this.sc, this.o); gl.setViewport(0, 0, innerWidth, innerHeight); gl.autoClear = true;
   }
 };
@@ -206,7 +227,7 @@ const Press = {
     rows.forEach(([a, b]) => { const r = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; r.append(x, y); dl.append(r); }); $('np-best').hidden = !c.record; this.halftone(c.photo || this.stock()); t('np-c', c.photo ? 'The bandit car at the Rock Island crossing.' : 'The timber south of Stuart where the car was found.');
   },
   /* no crossing picture: use the last view of the timber */
-  stock() { World.tick = 0; Game.gl.render(Game.world, Rig.cam); return Game.crop(); },
+  stock() { World.tick = 0; Game.look(Rig.cam); return Game.crop(); },
   /* newsprint: stretch the greys, then one row of dots at an angle */
   halftone(src) {
     const o = $('np-photo'), W = o.width = 1080, H = o.height = 810, g = o.getContext('2d'), step = 5.6, d = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, k = src.width / W, n = src.width * src.height, L = new Float32Array(n), hist = new Uint32Array(256);
@@ -233,8 +254,8 @@ const Story = {
       const cars = who.car ? [Cast.car('snapCar', 'ford', [], { paint: 0x5d6f63 })] : [], folk = ['bonnie', 'clyde'].filter(n => who[n]).map(n => [Cast.person('snap-' + n, LOOKS[n]), who[n]]); Object.values(Cast.people).forEach(q => { q.root.visible = false; });
       cars.forEach(c => { const [x, z] = at(who.car[0], who.car[1]); c.place(x, z, (look + who.car[2]) * D); c.root.visible = true; });
       folk.forEach(([p, [f, r, turn, pose, head]]) => { const [x, z] = at(f, r); Cast.put(p, x, z, (look + 180 + turn) * D); p.root.visible = true; for (let i = 0; i < 60; i++) p.pose(pose, 1 / 30, 0); p.head.rotation.set(...head); });
-      const cam = new THREE.PerspectiveCamera(fov, asp, .2, 2400), [lx, lz] = at(20, 0), [sx, sz] = at(6, 0); cam.position.set(X, Y + h, Z); cam.lookAt(lx, Y + h + up, lz); World.tick = 0; World.follow(sx, World.ground(sx, sz).y, sz, 0, cam);
-      const w = Math.min(W, H * asp), k = gl.domElement.width / W; gl.setViewport(0, 0, w, w / asp); gl.render(Game.world, cam); cv.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height - w / asp * k, w * k, w / asp * k, 0, 0, cv.width, cv.height);
+      const cam = new THREE.PerspectiveCamera(fov, asp, .2, 9000), [lx, lz] = at(20, 0), [sx, sz] = at(6, 0); cam.position.set(X, Y + h, Z); cam.lookAt(lx, Y + h + up, lz); World.tick = 0; World.follow(sx, World.ground(sx, sz).y, sz, 0, cam);
+      const w = Math.min(W, H * asp), k = gl.domElement.width / W; Game.look(cam, [0, 0, w, w / asp]); cv.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height - w / asp * k, w * k, w / asp * k, 0, 0, cv.width, cv.height);
     });
     gl.setViewport(0, 0, W, H); Object.values(Cast.cars).concat(Object.values(Cast.people)).forEach(q => { q.root.visible = false; }); all.forEach((q, i) => { q.visible = was[i]; }); World.shadowSpan(span); World.tick = 0;
   }

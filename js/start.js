@@ -7,7 +7,7 @@
     ['https://unpkg.com/three@0.149.0/build/three.min.js', { integrity: SRI, crossOrigin: 'anonymous' }],
     ['js/three.min.js', {}] /* a copy beside the page, for playing offline */
   ];
-  const FILES = ['util', 'models', 'world', 'places', 'day', 'drive', 'audio', 'ui', 'cast', 'town', 'bank', 'chase', 'roam', 'album', 'main'];
+  const FILES = ['util', 'paint', 'sky', 'lake', 'film', 'ridge', 'city', 'plants', 'motes', 'models', 'world', 'places', 'day', 'drive', 'audio', 'ui', 'cast', 'town', 'bank', 'chase', 'roam', 'album', 'main'];
   const add = (src, o = {}) => new Promise((ok, no) => {
     const s = document.createElement('script'); Object.assign(s, o); s.async = false; s.src = src;
     s.onload = ok; s.onerror = () => { s.remove(); no(new Error('Could not load ' + src)); };

@@ -25,9 +25,9 @@ const Cast = {
 const Markers = {
   list: [],
   make(x, z, r, col = 0xf4d98b) {
-    const g = new THREE.Group(), mat = c => new THREE.MeshBasicMaterial({ color: c, fog: false, side: THREE.DoubleSide });
+    const g = new THREE.Group(), mat = c => plain({ color: c, clear: true, side: THREE.DoubleSide });
     const ring = new THREE.Mesh(new THREE.RingGeometry(r - .24, r, 48), mat(col)); ring.rotation.x = -Math.PI / 2; ring.position.y = .16; g.add(ring);
-    const pin = new THREE.Group(), cone = new THREE.Mesh(new THREE.ConeGeometry(.62, 1.5, 4), mat(col)), rim = new THREE.Mesh(new THREE.ConeGeometry(.78, 1.85, 4), new THREE.MeshBasicMaterial({ color: PAL.ink, fog: false, side: THREE.BackSide }));
+    const pin = new THREE.Group(), cone = new THREE.Mesh(new THREE.ConeGeometry(.62, 1.5, 4), mat(col)), rim = new THREE.Mesh(new THREE.ConeGeometry(.78, 1.85, 4), plain({ color: PAL.ink, clear: true, side: THREE.BackSide }));
     cone.rotation.x = rim.rotation.x = Math.PI; pin.add(cone, rim); g.add(pin); g.position.set(x, World.ground(x, z).y, z); Game.world.add(g);
     const m = { g, ring, pin, x, z, r, col, on: true, done: 0 }; this.list.push(m); return m;
   },

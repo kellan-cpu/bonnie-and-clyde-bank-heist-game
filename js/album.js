@@ -64,8 +64,8 @@ const Album = {
     if (S.train) { T.root.visible = true; T.root.position.set(S.train + T.riders, TRACK_Y, TRACK_Z); }
     /* after sundown: the car's own lamps, and a flashbulb beside the camera */
     Glow.begin(); if (Day.dark) { if (car) Glow.car(car); Day.beams([...(car ? [{ x: car.x, y: car.y, z: car.z, yaw: car.yaw, pitch: 0 }] : []), { x: X - Math.sin(look * D) * 1.9, y: Y, z: Z - Math.cos(look * D) * 1.9, yaw: look * D, pitch: .085, h: h + .4, reach: 17, on: .62 }]); } else Day.beams([]); Glow.end();
-    const asp = cv.width / cv.height, cam = new THREE.PerspectiveCamera(fov, asp, .2, 2400), [lx, lz] = at(20, 0), [sx, sz] = at(S.span ? S.span * .5 : 12, 0); cam.position.set(X, Y + h, Z); cam.lookAt(lx, Y + h + up, lz); World.tick = 0; World.follow(sx, World.ground(sx, sz).y, sz, 0, cam);
-    const w = Math.min(W, H * asp), k = gl.domElement.width / W; gl.setViewport(0, 0, w, w / asp); gl.render(Game.world, cam); cv.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height - w / asp * k, w * k, w / asp * k, 0, 0, cv.width, cv.height); gl.setViewport(0, 0, W, H);
+    const asp = cv.width / cv.height, cam = new THREE.PerspectiveCamera(fov, asp, .2, 9000), [lx, lz] = at(20, 0), [sx, sz] = at(S.span ? S.span * .5 : 12, 0); cam.position.set(X, Y + h, Z); cam.lookAt(lx, Y + h + up, lz); World.tick = 0; World.follow(sx, World.ground(sx, sz).y, sz, 0, cam);
+    const w = Math.min(W, H * asp), k = gl.domElement.width / W; Sky.step(gl, 0); Game.look(cam, [0, 0, w, w / asp]); cv.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height - w / asp * k, w * k, w / asp * k, 0, 0, cv.width, cv.height); gl.setViewport(0, 0, W, H);
     if (car) car.root.visible = false; folk.forEach(([p]) => { p.root.visible = false; }); all.forEach((o, i) => { o.visible = was[i]; }); T.root.position.set(T.x, TRACK_Y, TRACK_Z); if (Day.name !== day) Day.set(day); Day.beams([]); Glow.begin(); Glow.end(); World.shadowSpan(span); World.tick = 0; lens.near = first[0]; return cv;
   },
   /* one print of each picture is kept; a new one is made only when the car or the hour is different */

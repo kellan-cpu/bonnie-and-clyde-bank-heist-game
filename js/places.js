@@ -49,12 +49,11 @@ function windowAt(b, x, y, w, h, t, arch, z = 0, p = .5) {
   b.box(x, y, z + .05, w, h, .1, G);
   b.box(x, y - .16, z + .11, w + .34, .16, .24, t);
   b.box(x, y + h * .5, z + .1, w, .06, .04, t); b.box(x, y, z + .1, .05, h + (arch ? w * .4 : 0), .04, t);
-  b.add(GEO.box, PAL.glassHi, x - w * .22, y + h * .7, z + .104, w * .09, h * .36, .01, 0, 0, -.4);
 }
 
 const Build = {
   shop(b, o) {
-    const w = o.w, d = o.d || 17, h = o.h || 8.2, c = o.c || PAL.brick, t = o.t || PAL.stone, k = o.door || 0x38505a, n = o.n || Math.max(2, Math.round(w / 2.7)), G = o.late ? lit(1, PAL.glass) : PAL.glass;
+    const w = o.w, d = o.d || 17, h = o.h || 8.2, c = made('brick', o.c || PAL.brick), t = made('stone', o.t || PAL.stone), k = made('paint', o.door || 0x38505a), n = o.n || Math.max(2, Math.round(w / 2.7)), G = o.late ? lit(1, PAL.glass) : PAL.glass;
     b.box(0, 0, -d / 2, w - .03, h, d, c);
     b.box(0, h, -.4, w - .03, .75, .8, shade(c, -.08)); b.box(0, h + .62, -.12, w + .06, .26, 1.05, t); b.box(0, h - .3, .08, w - .05, .3, .32, t);
     for (let x = -w / 2 + .5; x < w / 2 - .2; x += .72) b.box(x, h - .58, .08, .2, .28, .24, t);
@@ -64,14 +63,13 @@ const Build = {
       b.box(0, 0, .06, w - .5, .55, .16, k); b.box(0, .55, .04, w - .6, 2.35, .1, G);
       const m = Math.max(3, Math.round(w / 2.2)); for (let i = 0; i <= m; i++) b.box(lerp(-w / 2 + .3, w / 2 - .3, i / m), 0, .1, .13, 3, .14, k);
       b.box(0, 0, .1, 1.15, 2.6, .12, shade(k, .18)); b.box(0, 1.0, .165, .75, 1.35, .02, G); b.ball(.42, 1.02, .2, .05, .05, .05, PAL.butter, 0);
-      [-.3, .3].forEach(q => b.add(GEO.box, PAL.glassHi, q * w - .2, 1.75, .1, .16, 1.6, .012, 0, 0, -.5));
       b.box(0, 2.9, .1, w - .3, .2, .24, k);
     }
     const sb = o.sbg ?? PAL.ink; b.box(0, 3.35, .08, w - .5, .95, .16, sb);
     paint(b, Signs.text(o.text, { w: Math.round(clamp((w - .7) * 46, 220, 640)), h: 62, bg: sb, fg: o.sfg ?? PAL.butter, font: o.font, wt: o.font === 'Limelight' ? 400 : 700, fit: .7 }), 0, 3.825, .175, w - .7, .84);
     if (o.awn) {
       const L = w - .8, q = Math.round(L / .7), a = .5;
-      for (let i = 0; i < q; i++) { const x = -L / 2 + (i + .5) * L / q, col = o.awn[i % 2]; b.add(GEO.box, col, x, 2.88, .92, L / q + .005, .05, 1.8, a); b.box(x, 2.2, 1.7, L / q + .005, .28, .04, col); }
+      for (let i = 0; i < q; i++) { const x = -L / 2 + (i + .5) * L / q, col = made('cloth', o.awn[i % 2]); b.add(GEO.box, col, x, 2.88, .92, L / q + .005, .05, 1.8, a); b.box(x, 2.2, 1.7, L / q + .005, .28, .04, col); }
       [-L / 2, L / 2].forEach(x => b.bar(x, 2.48, 1.7, x, 2.5, .1, .025, PAL.iron));
     }
     for (let i = 0; i < n; i++) windowAt(b, (i + .5) / n * (w - .9) - (w - .9) / 2, 5.1, Math.min(1.15, w / n * .5), h - 7.0 - (o.arch ? .1 : 0), t, o.arch, 0, o.late ? .5 : .3);
@@ -91,7 +89,7 @@ const Build = {
 
   /* The First National Bank: corner entrance facing the crossing. Drawn in map axes. */
   bank(b) {
-    const x1 = -13.2, z1 = -120.2, W = 17.5, D = 14, H = 9.2, cut = 3.6, c = 0xa8452c, t = PAL.stone;
+    const x1 = -13.2, z1 = -120.2, W = 17.5, D = 14, H = 9.2, cut = 3.6, c = made('brick', 0xa8452c), t = PAL.stone;
     const foot = e => [[x1 - W - e, z1 - D - e], [x1 + e, z1 - D - e], [x1 + e, z1 - cut - e * .4], [x1 - cut - e * .4, z1 + e], [x1 - W - e, z1 + e]];
     const slab = (e, y, h, col) => b.add(prismGeo(foot(e)), col, 0, y, 0, 1, h, 1);
     slab(0, .1, H, c); slab(.12, .1, .75, t); slab(.1, 4.35, .3, t); slab(.18, H - .35, .3, t); slab(.42, H + .1, .3, t); slab(.05, H + .4, .8, shade(c, -.06)); slab(.2, H + 1.2, .22, t);
@@ -123,7 +121,7 @@ const Build = {
   },
 
   house(b, o) {
-    const w = o.w || 8, d = o.d || 9, h = o.h || 5.2, c = o.c || PAL.white, rf = o.roof || 0x6a5a50, t = o.t || 0xfaf4e0, r = o.r;
+    const w = o.w || 8, d = o.d || 9, h = o.h || 5.2, c = made('boards', o.c || PAL.white), rf = made('shingle', o.roof || 0x6a5a50), t = o.t || 0xfaf4e0, r = o.r;
     b.box(0, 0, 0, w, h, d, c); b.box(0, 0, 0, w + .1, .5, d + .1, 0xb8a98a);
     const side = o.side;
     b.gable(0, h, 0, side ? w + .9 : d + .9, 3 + (side ? 0 : .2), side ? d + .9 : w + .9, rf, side ? 0 : Math.PI / 2);
@@ -138,7 +136,7 @@ const Build = {
     [1, -1].forEach(s => { b.at(s * w / 2, 0, 0, s * Math.PI / 2); windowAt(b, -d * .22, 1, .9, 1.35, t, 0); windowAt(b, d * .22, 1, .9, 1.35, t, 0); windowAt(b, 0, 3.4, .9, 1.25, t, 0); b.end(); });
   },
   barn(b, o = {}) {
-    const w = o.w || 11, d = o.d || 16, h = o.h || 9.5, c = o.c || PAL.barn, t = PAL.white, rf = 0x5a5048;
+    const w = o.w || 11, d = o.d || 16, h = o.h || 9.5, c = made('boards', o.c || PAL.barn), t = PAL.white, rf = 0x5a5048;
     if (o.thru) {
       /* open at both ends so a car can pass */
       const g = 3.3; [1, -1].forEach(s => { b.box(s * (w / 2 - .15), 0, 0, .3, h * .5, d, c); b.box(s * (w / 2 + .02), .0, 0, .1, .5, d, t); [-.5, .5].forEach(e => { b.box(s * (w / 4 + g / 2 - .0), 0, e * (d - .3), w / 2 - g, h * .5, .3, c); b.box(s * (g + .14), 0, e * (d - .1), .28, h * .52, .5, t); }); });
@@ -157,7 +155,7 @@ const Build = {
   windmill(b, x, z) {
     const H = 11; [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([p, q]) => b.bar(x + p * 1.2, 0, z + q * 1.2, x + p * .15, H, z + q * .15, .06, PAL.steel));
     [3, 6, 8.6].forEach(y => { const k = lerp(1.2, .15, y / H); [[1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1], [-1, 1, 1, 1]].forEach(e => b.bar(x + e[0] * k, y, z + e[1] * k, x + e[2] * k, y, z + e[3] * k, .04, PAL.steel)); });
-    b.at(x, H + .2, z, .6); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; b.add(GEO.box, i % 2 ? PAL.white : 0xd6dcd2, Math.cos(a) * 1.05, Math.sin(a) * 1.05, .4, .34, 1.3, .04, 0, .35, a - Math.PI / 2); } b.ball(0, 0, .4, .2, .2, .2, PAL.barn, 1); b.box(0, -.05, -.9, .08, .1, 2.4, PAL.steel); b.box(0, -.4, -2, .05, .9, 1, PAL.barn); b.end();
+    b.at(x, H + .2, z, .6); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; b.add(GEO.box, made('iron', i % 2 ? PAL.white : 0xd6dcd2), Math.cos(a) * 1.05, Math.sin(a) * 1.05, .4, .34, 1.3, .04, 0, .35, a - Math.PI / 2); } b.ball(0, 0, .4, .2, .2, .2, PAL.barn, 1); b.box(0, -.05, -.9, .08, .1, 2.4, PAL.steel); b.box(0, -.4, -2, .05, .9, 1, PAL.barn); b.end();
   },
   farm(x, z, ry, o = {}) {
     const y = World.ground(x, z).y, b = World.region(x, z), c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + u * c + v * s, z - u * s + v * c];
@@ -235,7 +233,7 @@ Object.assign(World, {
     { const b = this.region(-20, -8); const t = Signs.art(620, 250, (g, w, h) => { g.fillStyle = '#1f4a48'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f4d98b'; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28); g.fillStyle = '#f4d98b'; g.textAlign = 'center'; g.font = '96px Limelight, serif'; g.fillText('Mill Pond', w / 2, 116); g.font = '700 54px Jost, sans-serif'; g.fillText('FLOUR  ·  IT RISES', w / 2, 200); }); this.signs.add(t, -21.7, 5.6, -8.52, 12.4, 5); }
 
     /* ---- Hotel Stuart, across from the depot ---- */
-    { const b = this.region(30, -14), c = 0x9c4a30, t = PAL.stone;
+    { const b = this.region(30, -14), c = made('brick', 0x9c4a30), t = PAL.stone;
       b.box(29, .1, -14.6, 31.6, 8.4, 12, c); b.box(19.2, .1, -27.2, 12, 8.4, 13.4, c); b.box(29, 8.5, -14.6, 32.2, .5, 12.6, t); b.box(19.2, 8.5, -27.2, 12.6, .5, 13.6, t);
       b.at(29, .13, -8.6, 0); for (let i = 0; i < 9; i++) { const x = (i - 4) * 3.4; windowAt(b, x, 5.3, 1.1, 1.8, t, 0, 0, .45); if (i !== 4) windowAt(b, x, 1.1, 1.3, 1.9, t, 0, 0, 1); }
       [-7.2, 0, 7.2].forEach(x => { b.bar(x, 3.05, 2.4, x, 3.4, 2.4, .02, PAL.iron); burner(b, x, 2.95, 2.4); });
@@ -245,7 +243,7 @@ Object.assign(World, {
       this.wall(29, -14.6, 31.6, 12); this.wall(19.2, -27.2, 12, 13.4); }
 
     /* ---- the Rock Island depot ---- */
-    { const b = this.region(38, 14); b.at(39, 0, 13.4, 0); const c = 0xa4492f, t = PAL.stone;
+    { const b = this.region(38, 14); b.at(39, 0, 13.4, 0); const c = PAL.brick, t = PAL.stone;
       b.box(0, -.1, 1.6, 46, .5, 12.2, 0xb8a98a); b.box(0, .3, 0, 27, 3.7, 6.6, c); b.box(0, .3, 0, 27.2, .9, 6.8, t); b.add(HIP, 0x4f6a5a, 0, 3.8, 0, 32, 3.3, 11.6); b.box(0, 3.72, 0, 31.6, .16, 11.2, 0x6a4c34);
       [-1, 1].forEach(s => { for (let i = 0; i < 6; i++) { b.at((i - 2.5) * 4.3, .3, s * 3.3, s > 0 ? 0 : Math.PI); i === 2 || i === 4 ? (b.box(0, .02, .09, 1.7, 2.8, .14, t), b.box(0, .02, .13, 1.3, 2.6, .14, 0x3f6a5c), b.box(0, 1.3, .2, .9, .95, .03, PAL.glass)) : windowAt(b, 0, 1.0, 1.2, 1.7, t, 1, 0, .8); b.end(); } for (let i = 0; i < 6; i++) b.bar((i - 2.5) * 5, 2.6, s * 3.4, (i - 2.5) * 5, 3.75, s * 5, .07, 0x6a4c34); });
       b.box(0, .3, 3.6, 3, 3.6, 1.4, c); b.add(GEO.box, lit(1, PAL.glass), 0, 2.3, 4.32, 2.4, 1.5, .06); [-1, 1].forEach(s => [-8.6, 8.6].forEach(x => { b.bar(x, 3.72, s * 4.4, x, 3.3, s * 4.4, .02, PAL.iron); burner(b, x, 3.2, s * 4.4); })); b.box(4, 5.6, 0, .8, 2.4, .8, c);
@@ -256,7 +254,7 @@ Object.assign(World, {
     /* ---- filling station and exchange ---- */
     { const b = this.region(-82, -20); b.at(-82, .13, -21, 0); b.box(0, 0, 0, 9, 3.3, 6, PAL.white); b.box(0, 0, 0, 9.1, .8, 6.1, PAL.barn); b.add(HIP0, PAL.barn, 0, 3.3, 0, 10.4, 2.4, 7.4); b.box(0, 2.9, 5.4, 9.6, .3, 6, PAL.white); b.box(0, 3.2, 5.4, 9.8, .16, 6.2, PAL.barn); [-4, 4].forEach(x => b.box(x, 0, 7.8, .36, 2.95, .36, PAL.white));
       b.box(0, 0, 3.05, 1.1, 2.3, .08, 0x2f5257); windowAt(b, -2.8, 1, 1.8, 1.4, PAL.white, 0, 3, 1); windowAt(b, 2.8, 1, 1.8, 1.4, PAL.white, 0, 3, 1);
-      [-1.6, 1.6].forEach(x => { b.box(x, 0, 9.4, .5, 1.5, .5, PAL.barn); b.cyl(x, 1.5, 9.4, .2, 1.3, 0xcfe0d6, 12); b.cyl(x, 2.8, 9.4, .28, .14, PAL.barn, 12); b.ball(x, 3.2, 9.4, .3, .32, .3, lit(2, PAL.white), 2); { const v = new THREE.Vector3(x, 3.2, 9.4).applyMatrix4(frame(b)); Glow.lamp(v.x, v.y, v.z, 1.5); } b.bar(x + .28, 1.3, 9.4, x + .42, .5, 9.6, .035, PAL.ink); });
+      [-1.6, 1.6].forEach(x => { b.box(x, 0, 9.4, .5, 1.5, .5, made('paint', PAL.barn)); b.cyl(x, 1.5, 9.4, .2, 1.3, made('glass', 0xcfe0d6), 12); b.cyl(x, 2.8, 9.4, .28, .14, made('paint', PAL.barn), 12); b.ball(x, 3.2, 9.4, .3, .32, .3, lit(2, PAL.white), 2); { const v = new THREE.Vector3(x, 3.2, 9.4).applyMatrix4(frame(b)); Glow.lamp(v.x, v.y, v.z, 1.5); } b.bar(x + .28, 1.3, 9.4, x + .42, .5, 9.6, .035, PAL.ink); });
       paint(b, Signs.text('GASOLINE  ·  FREE AIR', { w: 520, h: 60, bg: PAL.barn, fg: PAL.white, fit: .74 }), 0, 3.72, 8.0, 7.4, .84); b.box(0, 3.3, 7.9, 7.6, .9, .1, PAL.barn); b.end(); this.wall(-82, -21, 9, 6); [-1.6, 1.6].forEach(x => this.circle(-82 + x, -11.6, .4, 'pole')); [-4, 4].forEach(x => this.circle(-82 + x, -13.2, .3, 'pole'));
       /* the drive in from the road, wide enough to miss nothing: a slope up from the highway, then a slab standing clear of the lawn, with a white curb where it meets the grass */
       { const [x0, x1] = this.apron, X = (x0 + x1) / 2, W = x1 - x0, T = .2, zr = -4.3, zt = -7.1, zs = -11.3, zb = -18.2, hw = 6.5, a = Math.atan2(T - .035, zr - zt), L = Math.hypot(T - .035, zr - zt), slope = (x, w, up, h, c) => b.box(x, (T + .035) / 2 + up - h, (zr + zt) / 2, w, h, L, c, 0, a);
@@ -274,7 +272,7 @@ Object.assign(World, {
       const P = [58.5, 9.3, -120.4], dx = X.x - P[0], dz = X.z - P[2], h = Math.hypot(dx, dz), l = Math.hypot(h, 1.75), cb = new Batch(); b.box(P[0], P[1] - .05, P[2] - .3, .1, .1, .7, PAL.iron); b.ball(P[0], P[1] + .1, P[2], .1, .13, .1, 0xa8cdbf, 1); for (let i = 0; i < 8; i++) { const s = q => [q * l / 8, -Math.sin(q / 8 * Math.PI) * .55], p = s(i), q = s(i + 1); cb.bar(p[0], p[1], 0, q[0], q[1], 0, .055, PAL.iron, 6); } this.trunk = new THREE.Group(); this.trunk.add(cb.mesh()); this.trunk.position.set(...P); this.trunk.rotation.y = Math.atan2(-dz, dx); this.scene.add(this.trunk); this.trunkUp = Math.atan2(1.75, h); this.setTrunk(0); }
 
     /* ---- All Saints on the skyline ---- */
-    { const b = this.region(-78, -186), c = 0xc99468, t = 0xf0e4c6, g = 0x86b39c; b.at(-78, .13, -184, 0);
+    { const b = this.region(-78, -186), c = made('brick', 0xc99468), t = made('stone', 0xf0e4c6), g = made('paint', 0x86b39c); b.at(-78, .13, -184, 0);
       b.box(0, 0, 0, 14, 10, 30, c); b.box(0, 0, -3, 27, 10, 12, c); b.gable(0, 10, 0, 15, 4, 31, 0x9a5a3e); b.add(GEO.gable, 0x9a5a3e, 0, 10, -3, 13, 4, 28, 0, Math.PI / 2, 0);
       b.cyl(0, 11, -3, 6.2, 4.4, t, 20); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; b.box(Math.cos(a) * 6.1, 11.9, -3 + Math.sin(a) * 6.1, .8, 2.4, .8, lit(5, PAL.glass), -a); } b.cyl(0, 15.4, -3, 6.7, .5, t, 20); b.ball(0, 15.8, -3, 6.3, 6.4, 6.3, g, 3); b.cyl(0, 21.8, -3, 1, 1.8, t, 10); b.ball(0, 23.6, -3, 1.1, 1.2, 1.1, g, 2); b.box(0, 24.6, -3, .18, 2.2, .18, PAL.butter); b.box(0, 25.7, -3, 1.1, .18, .18, PAL.butter);
       [-1, 1].forEach(s => { b.box(s * 7.4, 0, 14, 5, 14.5, 5, c); b.box(s * 7.4, 14.4, 14, 5.5, .5, 5.5, t); b.cyl(s * 7.4, 14.9, 14, 2.2, 2, t, 12); b.ball(s * 7.4, 17, 14, 2.4, 2.6, 2.4, g, 2); b.box(s * 7.4, 19.4, 14, .14, 1.5, .14, PAL.butter); windowAt(b, s * 7.4, 9.4, 1.4, 2.4, t, 1, 16.5, 0); windowAt(b, s * 7.4, 3, 1.2, 2.2, t, 1, 16.5, 0); });
@@ -282,10 +280,10 @@ Object.assign(World, {
 
     /* ---- water tower, elevator, lumber ---- */
     { const b = this.region(158, -58); b.at(158, .1, -58, 0); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([p, q]) => b.bar(p * 5, 0, q * 5, p * 2.9, 23, q * 2.9, .22, 0x8f9a98)); [7, 15].forEach(y => { const k = lerp(5, 2.9, y / 23); [[1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1], [-1, 1, 1, 1]].forEach(e => b.bar(e[0] * k, y, e[1] * k, e[2] * k, y, e[3] * k, .12, 0x8f9a98)); }); b.cyl(0, 0, 0, .5, 21, 0x8f9a98, 10);
-      b.ball(0, 23, 0, 4.4, 2.6, 4.4, 0xb9c4bd, 2); b.cyl(0, 23, 0, 4.4, 5.6, 0xc9d2ca, 20); b.cyl(0, 23, 0, 5, .3, 0x7a8684, 20); b.cyl(0, 28.6, 0, 4.8, 2.9, PAL.barn, 20, .04); b.end(); const t = Signs.text('STUART', { w: 420, h: 100, bg: 0xc9d2ca, fg: PAL.ink, wt: 800, fit: .8 }); [0, 1, 2, 3].forEach(i => { const a = i * Math.PI / 2 - Math.PI / 4; for (let k = 0; k < 6; k++) { const q = a + ((k + .5) / 6 - .5) * 1.15; this.signs.add({ u0: lerp(t.u0, t.u1, k / 6), u1: lerp(t.u0, t.u1, (k + 1) / 6), v0: t.v0, v1: t.v1 }, 158 + Math.sin(q) * 4.44, 26.1, -58 + Math.cos(q) * 4.44, .87, 1.5, q); } }); this.circle(158, -58, 3, 'wall'); this.keep.push([158, -58, 9]); }
-    { const b = this.region(-60, 46); b.at(-58, 0, 46, 0); const c = 0xcdb98e; b.box(0, 0, 0, 10, 17, 11, c); b.gable(0, 17, 0, 10.8, 3.4, 11.8, 0x7a4a34); b.box(0, 18.6, 0, 4, 5.4, 9, c); b.gable(0, 24, 0, 4.8, 1.9, 9.8, 0x7a4a34); b.box(9, 0, 0, 8, 7, 11, shade(c, -.08)); b.add(GEO.box, 0x7a4a34, 9.2, 7.7, 0, 9, .3, 12, 0, 0, -.22); b.box(0, 0, -8.5, 5, 4.4, 6, shade(c, -.1)); b.gable(0, 4.4, -8.5, 5.8, 1.6, 6.6, 0x7a4a34); for (let y = 2; y < 17; y += 1.5) { b.box(0, y, 0, 10.06, .07, 11.06, shade(c, -.18)); }
+      b.ball(0, 23, 0, 4.4, 2.6, 4.4, made('paint', 0xb9c4bd), 2); b.cyl(0, 23, 0, 4.4, 5.6, made('paint', 0xc9d2ca), 20); b.cyl(0, 23, 0, 5, .3, 0x7a8684, 20); b.cyl(0, 28.6, 0, 4.8, 2.9, PAL.barn, 20, .04); b.end(); const t = Signs.text('STUART', { w: 420, h: 100, bg: 0xc9d2ca, fg: PAL.ink, wt: 800, fit: .8 }); [0, 1, 2, 3].forEach(i => { const a = i * Math.PI / 2 - Math.PI / 4; for (let k = 0; k < 6; k++) { const q = a + ((k + .5) / 6 - .5) * 1.15; this.signs.add({ u0: lerp(t.u0, t.u1, k / 6), u1: lerp(t.u0, t.u1, (k + 1) / 6), v0: t.v0, v1: t.v1 }, 158 + Math.sin(q) * 4.44, 26.1, -58 + Math.cos(q) * 4.44, .87, 1.5, q); } }); this.circle(158, -58, 3, 'wall'); this.keep.push([158, -58, 9]); }
+    { const b = this.region(-60, 46); b.at(-58, 0, 46, 0); const c = made('boards', 0xcdb98e); b.box(0, 0, 0, 10, 17, 11, c); b.gable(0, 17, 0, 10.8, 3.4, 11.8, 0x7a4a34); b.box(0, 18.6, 0, 4, 5.4, 9, c); b.gable(0, 24, 0, 4.8, 1.9, 9.8, 0x7a4a34); b.box(9, 0, 0, 8, 7, 11, shade(c, -.08)); b.add(GEO.box, 0x7a4a34, 9.2, 7.7, 0, 9, .3, 12, 0, 0, -.22); b.box(0, 0, -8.5, 5, 4.4, 6, shade(c, -.1)); b.gable(0, 4.4, -8.5, 5.8, 1.6, 6.6, 0x7a4a34); for (let y = 2; y < 17; y += 1.5) { b.box(0, y, 0, 10.06, .07, 11.06, shade(c, -.18)); }
       const t = Signs.text('FARMERS\nGRAIN CO.', { w: 440, h: 190, bg: c, fg: PAL.barn, wt: 800, fit: .84 }); paint(b, t, 0, 12.6, -5.56, 8.6, 3.7, Math.PI); paint(b, t, -5.06, 12.6, 0, 8.6, 3.7, -Math.PI / 2); b.end(); this.wall(-58, 46, 10, 11); this.wall(-49, 46, 8, 11); }
-    { const b = this.region(80, 48); b.at(74, 0, 48, 0); b.box(0, 0, 0, 24, 5, 10, 0xb98a5e); b.gable(0, 5, 0, 1, 1, 1, 0x7a4a34); b.add(GEO.gable, 0x6a5a50, 0, 5, 0, 11, 2.4, 25, 0, Math.PI / 2, 0); paint(b, Signs.text('LUMBER & COAL', { w: 520, h: 74, bg: 0x25373c, fg: PAL.butter }), 0, 3.7, -5.06, 12, 1.7, Math.PI); b.end(); this.wall(74, 48, 24, 10); }
+    { const b = this.region(80, 48); b.at(74, 0, 48, 0); b.box(0, 0, 0, 24, 5, 10, made('boards', 0xb98a5e)); b.gable(0, 5, 0, 1, 1, 1, 0x7a4a34); b.add(GEO.gable, 0x6a5a50, 0, 5, 0, 11, 2.4, 25, 0, Math.PI / 2, 0); paint(b, Signs.text('LUMBER & COAL', { w: 520, h: 74, bg: 0x25373c, fg: PAL.butter }), 0, 3.7, -5.06, 12, 1.7, Math.PI); b.end(); this.wall(74, 48, 24, 10); }
     /* stock pens and a barricade where Division runs out */
     { const b = this.region(0, 80); [-3, 0, 3].forEach(x => b.box(x, 0, 80, .16, 1.5, .16, 0x6a4c2e)); [.5, 1.05].forEach(y => b.box(0, y, 79.9, 8.4, .3, .07, PAL.white)); this.wall(0, 80, 9, .5).tall = 2.3; const t = Signs.text('ROAD OUT', { w: 300, h: 70, bg: PAL.white, fg: PAL.barn, wt: 800 }); this.signs.add(t, 0, 2.05, 79.8, 3.4, .8, Math.PI); b.box(0, 1.6, 79.9, 3.6, .9, .06, PAL.barn); }
 
@@ -301,7 +299,7 @@ Object.assign(World, {
 
     /* ---- street furniture and angle parking ---- */
     for (let z = -16; z > -166; z -= 21) [1, -1].forEach(s => { if (Math.abs(z + 110) < 13) return; const x = s * 10.1, b = this.region(x, z); b.cyl(x, .13, z, .16, .5, 0x2f4a46, 8); b.cyl(x, .5, z, .075, 3.4, 0x2f4a46, 8); [[0, .5], [.42, 0], [-.42, 0]].forEach(q => b.ball(x, 3.9 + q[1], z + q[0], .19, .21, .19, lit(2, 0xfff3cc), 1)); Glow.lamp(x, 4.1, z, 1.9); b.box(x, 3.76, z, .06, .06, .9, 0x2f4a46); this.circle(x, z, .2, 'pole'); });
-    [[-10, -98], [10, -122.5], [-10, -22]].forEach(([x, z]) => { const b = this.region(x, z); b.cyl(x, .13, z, .17, .65, PAL.barn, 10); b.ball(x, .8, z, .18, .16, .18, PAL.barn, 1); b.add(GEO.cyl(8), PAL.barn, x, .55, z, .09, .5, .09, 0, 0, Math.PI / 2); this.circle(x, z, .22, 'pole'); });
+    [[-10, -98], [10, -122.5], [-10, -22]].forEach(([x, z]) => { const b = this.region(x, z); const R = made('paint', PAL.barn); b.cyl(x, .13, z, .17, .65, R, 10); b.ball(x, .8, z, .18, .16, .18, R, 1); b.add(GEO.cyl(8), R, x, .55, z, .09, .5, .09, 0, 0, Math.PI / 2); this.circle(x, z, .22, 'pole'); });
     const pk = ['modelA', 'coupe', 'truck', 'modelA', 'coupe', 'ford', 'modelA'], tint = [0x2b3231, 0x3d6a52, 0x59606a, 0x8a7a55, 0x2f5f68, 0x4a5a78, 0xb08a4a];
     const park = (x, z, s) => { const kind = pick(r, pk), a = s > 0 ? Math.PI * .5 + .75 : -Math.PI * .5 - .75 + Math.PI * 0, ry = s > 0 ? 2.32 : -2.32; parkCar(this.region(x, z), kind, x, .03, z, ry, kind === 'ford' ? { paint: 0x59606a } : { paint: pick(r, tint) }); this.wall(x, z, 1.7, 4.5, ry, 'car'); };
     [-20, -24.4, -37, -50, -54.4, -58.8, -76, -86].forEach(z => park(-6.9, z, -1)); [-42, -46.4, -60, -73, -77.4, -90, -141, -145.4, -158].forEach(z => park(6.9, z, 1)); [-150, -154.4, -160].forEach(z => park(-6.9, z, -1));
@@ -330,7 +328,7 @@ Object.assign(World, {
       this.keep.push([p.x, p.z, 17]); const f = L.at(n.s - 46, 26); Build.farm(f.x, f.z, f.yaw - 1.9, { roof: 0x4f6a5a }); }
 
     /* the bridge */
-    { const s0 = H.bridge[0], s1 = H.bridge[1], G = 0x7a4a34;
+    { const s0 = H.bridge[0], s1 = H.bridge[1], G = made('iron', 0x7a4a34);
       for (let s = s0 - 1; s < s1 + 1; s += .62) { const q = H.at(s), b = this.region(q.x, q.z); b.at(q.x, q.y, q.z, q.yaw); b.box(0, -.12, 0, 8.6, .2, .54, Math.round(s / .62) % 2 ? 0xb08a5a : 0xa07c4e); b.end(); }
       for (const side of [1, -1]) {
         const at = (s, y) => { const q = H.at(s, side * 4.3); return [q.x, q.y + y, q.z]; }, m = 6, gap = (s1 - s0) / m, b = this.region(at(s0, 0)[0], at(s0, 0)[2]);
@@ -357,6 +355,6 @@ Object.assign(World, {
     /* haystacks and grazing cattle */
     [[1060, 150], [1072, 160], [1230, 470], [1240, 484], [1180, 700], [1000, 740], [1010, 752], [1120, 1040], [1290, 1130], [1304, 1138], [1460, 1400], [1240, 1440], [1090, 1560], [420, -60], [432, -66], [700, 90], [712, 98], [-500, -60], [-512, -52]].forEach(([x, z]) => { if (this.clear(x, z, 6)) Build.haystack(x, z, .9 + r() * .35); });
     const cg = [cowGeo(r), cowGeo(r), cowGeo(r)];
-    [[1120, 230, 5], [1390, 560, 6], [1110, 860, 5], [880, 900, 4], [1130, 1200, 4], [1480, 1210, 5], [480, -50, 5], [780, 70, 4], [-380, -46, 5]].forEach(([x, z, n]) => { for (let i = 0; i < n; i++) { const a = x + (r() - .5) * 34, b = z + (r() - .5) * 26; if (!this.clear(a, b, 11)) continue; const g = cg[i % 3], q = this.region(a, b); q.at(a, this.ground(a, b).y, b, r() * TAU); const C = g.attributes.color.array; let k = -1; q.add(g, () => { k++; return (Math.round(C[k * 3] * 255) << 16) | (Math.round(C[k * 3 + 1] * 255) << 8) | Math.round(C[k * 3 + 2] * 255); }); q.end(); this.circle(a, b, .8, 'cow'); } });
+    [[1120, 230, 5], [1390, 560, 6], [1110, 860, 5], [880, 900, 4], [1130, 1200, 4], [1480, 1210, 5], [480, -50, 5], [780, 70, 4], [-380, -46, 5]].forEach(([x, z, n]) => { for (let i = 0; i < n; i++) { const a = x + (r() - .5) * 34, b = z + (r() - .5) * 26; if (!this.clear(a, b, 11)) continue; const g = cg[i % 3], q = this.region(a, b); q.at(a, this.ground(a, b).y, b, r() * TAU); const C = g.attributes.color.array; let k = -1; q.add(g, () => { k++; return [C[k * 3], C[k * 3 + 1], C[k * 3 + 2]]; }); q.end(); this.circle(a, b, .8, 'cow'); } });
   }
 });

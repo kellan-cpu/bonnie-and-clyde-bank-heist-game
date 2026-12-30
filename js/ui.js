@@ -51,7 +51,9 @@ const Input = {
     this.pad = now;
   },
   /* a menu by controller: the stick or the cross moves from button to button, A presses, B goes back, the right stick turns the page */
-  aim(e) { document.querySelectorAll('.aim').forEach(q => q.classList.remove('aim')); if (!e) return; e.classList.add('aim'); e.focus({ preventScroll: true }); },
+  aim(e) { document.querySelectorAll('.aim').forEach(q => q.classList.remove('aim')); if (!e) return; e.classList.add('aim'); this.focus(e); },
+  /* inside somebody else's page, wait to be clicked before taking the keyboard */
+  focus(e) { if (window === window.parent || document.hasFocus()) e.focus({ preventScroll: true }); },
   menu(dt) {
     const p = this.pad, s = document.querySelector('.screen:not([hidden])'); if (!p || !s) return; const box = e => (e.type === 'radio' ? e.parentNode : e).getBoundingClientRect(), all = [...s.querySelectorAll('button, input')].filter(e => box(e).width), at = all.includes(document.activeElement) ? document.activeElement : null;
     if (p.hit[1]) { const b = $({ help: 'b-back', garage: 'b-gback', album: 'b-aback', story: 'b-back3', print: 'b-print', pause: 'b-resume' }[s.id]); if (b) return b.click(); } if (p.hit[0] && all.length) return (at || all[0]).click();

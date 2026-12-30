@@ -77,7 +77,7 @@ const Law = {
     UI.now('Bonnie', line); Sound.music('chase'); Roam.once('law', () => UI.say('Clyde', 'Get out of his sight, or let him catch up and pay the ticket.'));
   },
   over() { this.state = 'done'; this.idle = 0; this.gap = 999; Roam.tune(); },
-  lose(why) { this.over(); const r = Game.roam; r.lost = (r.lost || 0) + 1; Game.save(); Sound.good(); UI.flash('You lost him', { train: 'He is on the wrong side of the freight', wet: 'He tried the creek', dust: `After ${Math.max(1, Math.round(this.t))} seconds` }[why]); this.rest = 30; },
+  lose(why) { this.over(); const r = Game.roam; r.lost = (r.lost || 0) + 1; Game.save(); Sound.good(); UI.flash('You lost him', { train: 'He is on the wrong side of the freight', wet: 'He tried the creek', lake: 'He tried the lake', dust: `After ${Math.max(1, Math.round(this.t))} seconds` }[why]); this.rest = 30; },
   ticket() { this.over(); const r = Game.roam; r.tickets = (r.tickets || 0) + 1; Game.save(); Sound.bell(740, .1); UI.flash('Two dollars', 'The marshal wrote you a ticket'); UI.now('Marshal', pick(Math.random, ['Where is the fire?', 'This is a town, not a racetrack.', 'You dropped your sense back there.'])); UI.say('Clyde', pick(Math.random, ['Sorry, Marshal. New car.', 'Yes, sir. Won\'t happen again.', 'It got away from me, Marshal.'])); Roam.once('names', () => UI.say('Bonnie', 'He never asked our names.')); this.rest = 25; },
   step(dt, me) {
     if (this.state === 'off') return; const k = this.car, c = this.c, v = k.speed, d = this.gap = Math.hypot(me.x - k.x, me.z - k.z); this.rest -= dt;
@@ -106,7 +106,7 @@ const Law = {
     c.gas = v < want ? clamp((want - v) * .5, .25, 1) : 0; c.brake = v > want + 1.6 ? clamp((v - want) * .16, .15, 1) : 0;
     if (v < 1.1 && want > 4) { if ((this.stuck += dt) > 1.1) { this.stuck = 0; if (gap > 60) { const q = Trail.at(Trail.len - 105, this.p); k.place(q.x, q.z, q.yaw, 14); this.s = Trail.len - 105; } else { this.back = .9; this.turn = err > 0 ? -1 : 1; } } } else this.stuck = 0;
     k.step(dt, c); Roam.freight(k); if (d < 130) k.dust(dt, Puff, .7);
-    if (k.h < CREEK_Y - .5 && World.creekD(k.x, k.z) < 9) { Roam.splash(k, 18); return this.lose('wet'); }
+    { const W = World.water(k.x, k.z); if (W - k.h > (k.z < 0 ? .95 : .5)) { Roam.splash(k, 18, W); return this.lose(k.z < 0 ? 'lake' : 'wet'); } }
     carsTouch(me, k, rv => { if (rv < 1.3 || Roam.cool > 0) return; Roam.cool = .8; Sound.hit(rv / 12 + .15); Rig.shake = Math.min(1, .3 + rv / 14); Debris.burst((k.x + me.x) / 2, me.y + .7, (k.z + me.z) / 2, me.vx * .5, me.vz * .5, 4, 0x25373c, .7); });
     this.far = d > 170 && this.t > 9 ? this.far + dt : Math.max(0, this.far - dt * 2); if (this.far > 4) return this.lose('dust');
     this.stop = d < 9 && me.speed < 2.4 && !me.air ? this.stop + dt : Math.max(0, this.stop - dt); if (this.stop > 1.5) this.ticket();
@@ -135,8 +135,8 @@ const Roam = {
     /* the old road to the creek, both banks of it, and what is left of the bridge */
     const old = [[1064, 772, 875], [1064, 921, 1095]]; old.forEach(([x, a, z]) => this.land.tracks.push({ x, z: (a + z) / 2, l: (z - a) / 2, w: 2.5, c: 1, s: 0 }));
     { const P = [], I = [], N = [], up = []; old.forEach(([x, a, z]) => { const n = Math.round((z - a) / 2.5); for (let i = 0; i <= n; i++) { const q = lerp(a, z, i / n), w = 2.5 + Math.sin(i * 1.7) * .3, k = P.length / 3; for (const u of [-w, -.55, .55, w]) { P.push(x + u, at(x + u, q) + .1, q); up.push(u); } if (i) for (let e = 0; e < 3; e++) I.push(k + e - 4, k + e, k + e - 3, k + e - 3, k + e, k + e + 1); } });
-      const g = new THREE.BufferGeometry(), C = []; up.forEach(u => { const c = hexRGB(Math.abs(u) < 1 ? 0xc3ab6c : 0xc9a873); C.push(...c); }); for (let i = 0; i < P.length / 3; i++) N.push(0, 1, 0); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-      const m = MAT.vc.clone(); m.onBeforeCompile = MAT.vc.onBeforeCompile; m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; this.path = new THREE.Mesh(g, m); this.path.receiveShadow = true; }
+      const g = new THREE.BufferGeometry(), C = []; up.forEach(u => { const c = hexRGB(made('earth', Math.abs(u) < 1 ? 0xc3ab6c : 0xc9a873)); C.push(...c); }); for (let i = 0; i < P.length / 3; i++) N.push(0, 1, 0); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+      const m = pbr({ vertexColors: true }); m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; this.path = new THREE.Mesh(g, m); this.path.receiveShadow = true; }
     [[1061.8, 899], [1066.2, 899.6], [1061.6, 906], [1066.4, 905.4], [1062, 912.6], [1066, 913.4], [1061.8, 919], [1066.2, 918.4]].forEach(([x, z], i) => { const g = at(x, z); b.bar(x, g - 1, z, x + (i % 3 - 1) * .25, CREEK_Y + 1 + (i * 7 % 5) * .34, z + (i % 2 - .5) * .3, .17, D, 7); });
     const T = (s, w, bg, fg, h = 92) => Signs.text(s, { w, h, bg, fg, wt: 800, fit: .74, line: fg }), closed = T('ROAD CLOSED', 300, PAL.white, PAL.barn, 70);
     board(T('NO JUMPING', 260, PAL.white, PAL.barn, 70), 704.6, 5.6, Math.PI, 2.5, .68, 1.1); { const q = World.byId.hill, p = q.at(q.near(1064, 768).s, 5.8); board(T('OLD BRIDGE\nOUT', 230, 0xd9a93a, PAL.ink, 104), p.x + 3.6, p.z + 5, 2.4, 2.3, 1.04, 1); }
@@ -206,16 +206,16 @@ const Roam = {
     Sound.hit(v / 18); Rig.shake = Math.min(1, .25 + v / 17); Debris.burst(x, c.y + .6, z, c.vx * .2, c.vz * .2, Math.min(9, 2 + v / 3 | 0), o.kind === 'tree' ? 0x6a4c34 : 0x7c1f25, .7); if (v > 5) Law.hear(c);
   },
   knock(q, rv) { const c = this.car; if (this.cool > 0 || rv < 1.5) return; this.cool = .8; Sound.hit(rv / 16); Rig.shake = Math.min(1, .35 + rv / 30); Debris.burst((q.x + c.x) / 2, c.y + .7, (q.z + c.z) / 2, c.vx * .4, c.vz * .4, 7, 0x7c1f25, .8); UI.now('Bonnie', pick(Math.random, ['Sorry! Sorry!', 'We\'ll send you a new fender!', 'Clyde! They have a family!'])); Law.hear(c, 130); },
-  splash(c, n) { for (let i = 0; i < n; i++) Puff.emit(c.x + (Math.random() - .5) * 3, CREEK_Y + .1, c.z + (Math.random() - .5) * 3, c.vx * .2 + (Math.random() - .5) * 7, 3 + Math.random() * 5, c.vz * .2 + (Math.random() - .5) * 7, .25 + Math.random() * .4, .8, i % 3 ? 0xd9ece6 : 0x9cc7c0); Sound.splash(); },
+  splash(c, n, W = CREEK_Y) { Motes.splash(c, W, n * 9); for (let i = 0; i < n; i++) Puff.emit(c.x + (Math.random() - .5) * 3, W + .1, c.z + (Math.random() - .5) * 3, c.vx * .2 + (Math.random() - .5) * 7, 3 + Math.random() * 5, c.vz * .2 + (Math.random() - .5) * 7, .25 + Math.random() * .4, .8, i % 3 ? 0xd9ece6 : 0x9cc7c0); Sound.splash(); },
   /* back on the nearest road, facing the way you were, clear of everybody */
   road(say) {
     const car = this.car, n = World.nearest(car.x, car.z); if (n.r === World.byId.divs) n.s = Math.min(n.s, 46); /* short of the ramp */ const q = n.r.at(n.s), on = Math.cos(q.yaw - car.yaw) > 0, all = [...Traffic.list.map(t => t.c), ...County.list.filter(t => t.c.root.visible).map(t => t.c), Law.car];
     const p = World.berth(n.r, n.s, (on ? -1 : 1) * Math.min(2.2, n.r.half * .5), p => Math.abs(p.z - TRACK_Z) > 6 && p.x > -755 && p.x < 2345 && !all.some(c => Math.hypot(c.x - p.x, c.z - p.z) < 9));
     car.place(clamp(p.x, -755, 2345), p.z, on ? p.yaw : p.yaw + Math.PI, 0); this.wet = this.over = 0; this.side = car.z < TRACK_Z ? -1 : 1; this.fly = null; this.watch(null); this.speak(); Rig.snap(car); if (say) UI.flash(say[0], say[1]);
   },
-  /* the ends of the map, and the creek */
+  /* the ends of the map, the creek and the lake. The edge of the lake can be waded, slowly and with a good deal of spray */
   edges(dt) {
-    const c = this.car; if (c.h < CREEK_Y - .5 && World.creekD(c.x, c.z) < 9 && !c.air) { if (!this.wet) { this.splash(c, 34); Rig.shake = .7; } this.wet += dt; const k = Math.exp(-2.4 * dt); c.vx *= k; c.vz *= k; if (this.wet > 1.5) { const again = Math.abs(c.x - JUMPS[2].x) < 45; this.road(['Fished out', 'The creek is deeper than it looks']); if (again) { c.place(1064, 788, 0, 0); Rig.snap(c); } /* beside the ramp: back up the old road, facing it, for another try */ this.once('wet', () => UI.say('Clyde', 'She\'ll dry.')); } } else if (this.wet) this.wet = 0;
+    const c = this.car, lake = c.z < 0, W = World.water(c.x, c.z), deep = c.air ? 0 : W - c.h; if (deep > (lake ? .95 : .5)) { if (!this.wet) { this.splash(c, 34, W); Rig.shake = .7; } this.wet += dt; const k = Math.exp(-2.4 * dt); c.vx *= k; c.vz *= k; if (this.wet > 1.5) { const again = Math.abs(c.x - JUMPS[2].x) < 45; this.road(['Fished out', `The ${lake ? 'lake' : 'creek'} is deeper than it looks`]); if (again) { c.place(1064, 788, 0, 0); Rig.snap(c); } /* beside the ramp: back up the old road, facing it, for another try */ this.once('wet', () => UI.say('Clyde', 'She\'ll dry.')); } } else { this.wet = 0; if (deep > .1 && c.speed > 2) { const k = Math.exp(-(.35 + deep * 1.5) * dt); c.vx *= k; c.vz *= k; this.wade = (this.wade || 0) + dt * c.speed * .9; while (this.wade > 1) { this.wade--; Motes.splash(c, W, 5); } } }
     if ((this.tick += dt) < .3) return; this.tick = 0; const n = World.nearest(c.x, c.z), q = n.r.at(n.s), d = Math.hypot(c.x - q.x, c.z - q.z), out = Math.max(d - 330, (-790 - c.x) * 1.6, (c.x - 2385) * 1.6);
     if (out > 0) { this.once('corn' + (this.t / 25 | 0), () => UI.now('Clyde', 'Nothing out there but corn.')); if (out > 100) this.road(['That\'s the county line', 'Back to the road']); }
   },

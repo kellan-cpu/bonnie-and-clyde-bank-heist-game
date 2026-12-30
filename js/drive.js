@@ -111,7 +111,7 @@ class Car {
   dust(dt, p, scale = 1) {
     const S = SURF[this.g.surf]; if (!S || this.air) return;
     const slip = Math.abs(this.vl), v = this.speed; this.dq = (this.dq || 0) + dt * (S.dust * clamp(v / 13, 0, 1.7) * 24 + (slip > 2.6 ? slip * 4 : 0)) * scale;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); if (scale > .6) Motes.kick(this, dt, v, slip, this.g.surf);
     while (this.dq > 1) { this.dq--; const e = Math.random() < .5 ? .8 : -.8, w = Math.sign(e) * (.8 + Math.random() * 2.2); p.emit(this.x - s * 1.8 + c * e + (Math.random() - .5) * .4, this.y + .15, this.z - c * 1.8 - s * e + (Math.random() - .5) * .4, this.vx * .16 + c * w, .5 + Math.random() * 1.1, this.vz * .16 - s * w, (.34 + Math.random() * .5) * clamp(v / 16, .7, 1.5), .6 + Math.random() * .8, DUSTCOL[this.g.surf]); }
   }
 }
@@ -132,9 +132,9 @@ function carsTouch(a, b, fn) {
 const makeDebris = floor => ({
   init(scene) {
     const n = this.n = 90; this.a = Array.from({ length: n }, () => ({ t: 0 })); this.i = 0;
-    this.mesh = new THREE.InstancedMesh(GEO.box, toon({ color: 0xffffff }), n); this.mesh.frustumCulled = false; const c = new THREE.Color(0xffffff); _m.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { this.mesh.setMatrixAt(i, _m); this.mesh.setColorAt(i, c); } this.c = c; scene.add(this.mesh);
+    this.mesh = new THREE.InstancedMesh(GEO.box, pbr({ color: 0xffffff }), n); this.mesh.frustumCulled = false; const c = new THREE.Color(0xffffff); _m.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { this.mesh.setMatrixAt(i, _m); this.mesh.setColorAt(i, c); } this.c = c; scene.add(this.mesh);
   },
-  burst(x, y, z, vx, vz, n, col, size = 1) { for (let k = 0; k < n; k++) { const p = this.a[this.i], r = Math.random; Object.assign(p, { x, y, z, vx: vx + (r() - .5) * 6, vy: 2.5 + r() * 4, vz: vz + (r() - .5) * 6, rx: r() * 6, ry: r() * 6, w: (r() - .5) * 16, sx: (.09 + r() * .1) * size, sy: (.3 + r() * .5) * size, sz: (.08 + r() * .08) * size, t: 1.5 + r() }); this.mesh.setColorAt(this.i, this.c.setHex(col)); this.mesh.instanceColor.needsUpdate = true; this.i = (this.i + 1) % this.n; } },
+  burst(x, y, z, vx, vz, n, col, size = 1) { if (this === Debris) Motes.burst(x, y, z, vx, vz, n, col); for (let k = 0; k < n; k++) { const p = this.a[this.i], r = Math.random; Object.assign(p, { x, y, z, vx: vx + (r() - .5) * 6, vy: 2.5 + r() * 4, vz: vz + (r() - .5) * 6, rx: r() * 6, ry: r() * 6, w: (r() - .5) * 16, sx: (.09 + r() * .1) * size, sy: (.3 + r() * .5) * size, sz: (.08 + r() * .08) * size, t: 1.5 + r() }); this.mesh.setColorAt(this.i, this.c.setHex(col)); this.mesh.instanceColor.needsUpdate = true; this.i = (this.i + 1) % this.n; } },
   step(dt) { let live = false; this.a.forEach((p, i) => { if (p.t <= 0) return; live = true; p.t -= dt; p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const g = floor(p.x, p.z); if (p.y < g + .05) { p.y = g + .05; p.vy *= -.35; p.vx *= .6; p.vz *= .6; p.w *= .5; } p.rx += p.w * dt; const s = p.t <= 0 ? 0 : Math.min(1, p.t * 3); _m.compose(_p.set(p.x, p.y, p.z), _q.setFromEuler(_e.set(p.rx, p.ry, p.rx * .6)), _s.set(p.sx * s, p.sy * s, p.sz * s)); this.mesh.setMatrixAt(i, _m); }); if (live) this.mesh.instanceMatrix.needsUpdate = true; }
 });
 const Debris = makeDebris((x, z) => World.ground(x, z).y);
@@ -169,7 +169,7 @@ const Rig = {
   /* but never through the road: on a tall screen, going downhill, the bottom of the picture is nearer than that. How far off the ground is along that edge, left, middle and right */
   clear(n) {
     const c = this.cam, p = c.position, fx = this.look.x - p.x, fy = this.look.y - p.y, fz = this.look.z - p.z, l = Math.hypot(fx, fy, fz) || 1, h = Math.hypot(fx, fz) || 1, t = Math.tan(c.fov * Math.PI / 360), cp = h / l, sp = -fy / l, on = cp - t * sp, down = sp + t * cp;
-    if (down > .05) for (let i = -1; i < 2; i++) { const w = i * t * c.aspect, dx = fx / h * on - fz / h * w, dz = fz / h * on + fx / h * w; for (let k = 0; k < 2; k++) n = Math.min(n, Math.max(.4, .86 * (p.y - World.ground(p.x + dx * n, p.z + dz * n, _cg).y) / down)); }
+    if (down > .05) for (let i = -1; i < 2; i++) { const w = i * t * c.aspect, dx = fx / h * on - fz / h * w, dz = fz / h * on + fx / h * w; for (let k = 0; k < 2; k++) n = Math.min(n, Math.max(.4, .86 * (p.y - Math.max(World.ground(p.x + dx * n, p.z + dz * n, _cg).y, World.water(p.x + dx * n, p.z + dz * n))) / down)); }
     return n;
   },
   /* the way back from the car to the camera: where a building shuts it off, and whether there are branches over it */
@@ -190,7 +190,7 @@ const Rig = {
     /* against a wall it comes in close and high; among trees, close and low */
     const t0 = 1 - this.probe(car, s, c, D0) / D0; this.tight = this.first ? t0 : damp(this.tight, t0, t0 > this.tight ? 15 : 2.6, dt); this.leafy = this.first ? this.leaf : damp(this.leafy, this.leaf, 3.4, dt);
     const D = lerp(D0 * (1 - this.tight), Math.min(D0 * (1 - this.tight), 5.4), this.leafy), H = lerp(H0 + this.tight * 2.7, 1.5, this.leafy);
-    const x = car.x - s * D, z = car.z - c * D, gy = World.ground(x, z).y;
+    const x = car.x - s * D, z = car.z - c * D, gy = Math.max(World.ground(x, z).y, World.water(x, z));
     _p.set(x, Math.max(gy + 1.25, car.y + H), z);
     if (this.first) this.pos.copy(_p); else { this.pos.x = _p.x; this.pos.z = _p.z; this.pos.y = damp(this.pos.y, _p.y, 9, dt); }
     const far = lerp(7, 1.4, clamp(this.tight * 1.5, 0, 1)); this.look.set(car.x + s * far, car.y + 1.15 + (this.pos.y - car.y - H) * .15, car.z + c * far);

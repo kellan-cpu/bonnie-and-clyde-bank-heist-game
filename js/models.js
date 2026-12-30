@@ -14,11 +14,12 @@ const LOOKS = {
   depositor: { style: 'suit', coat: 0x59606a, pants: 0x444a52, tie: 0xdcb65a, skin: PAL.skin, hair: 0x8f8a80, hat: 'fedora', hatCol: 0x3c4146, tache: 1, wide: 1.12 },
   marshal: { style: 'suit', coat: 0x2f3f4d, pants: 0x2a3640, tie: 0x17302f, skin: PAL.skin, hair: 0x57504a, hat: 'stetson', hatCol: 0xd8c190, tache: 1, star: 1, wide: 1.08 }
 };
+const dressed = o => { ['top', 'skirt', 'coat', 'pants', 'tie', 'shirt', 'hatCol', 'scarf'].forEach(k => { if (o[k] !== undefined) o[k] = made('cloth', o[k]); }); return o; }; Object.values(LOOKS).forEach(dressed);
 const townLook = r => {
   const f = r() < .45;
-  return f
+  return dressed(f
     ? { style: 'dress', top: pick(r, [0x9c5a78, 0x5c7f86, 0xb85a3a, 0x7d8a4a, 0xd9a93a]), skirt: pick(r, [0x5a3046, 0x38505a, 0x4d3a2a, 0x5f7f45]), skin: PAL.skinLt, hair: pick(r, [0x3a2618, 0x6a4326, 0xb0622a, 0x9a9080]), hat: pick(r, ['cloche', 'none', 'cloche']), hatCol: pick(r, [0x5a3046, 0x38505a, 0xb4371f]), lips: 1, bun: 1, tall: .94 }
-    : { style: pick(r, ['suit', 'overalls', 'suit', 'vest']), coat: pick(r, [0x59606a, 0x7a5434, 0x4a5148, 0x38474a]), pants: pick(r, [0x444a52, 0x4d3a2a, 0x3f6076]), shirt: pick(r, [0xb85a3a, 0xe6d8b4, 0x7d8a4a]), tie: pick(r, [0xb4371f, 0x2f5257, 0xdcb65a]), skin: PAL.skin, hair: pick(r, [0x4a2f1d, 0x9a9080, 0x2b1d14]), hat: pick(r, ['fedora', 'cap', 'straw', 'fedora']), hatCol: pick(r, [0x8b8468, 0x5c4630, 0xe0bd6a, 0x3c4146]), tache: r() < .3 };
+    : { style: pick(r, ['suit', 'overalls', 'suit', 'vest']), coat: pick(r, [0x59606a, 0x7a5434, 0x4a5148, 0x38474a]), pants: pick(r, [0x444a52, 0x4d3a2a, 0x3f6076]), shirt: pick(r, [0xb85a3a, 0xe6d8b4, 0x7d8a4a]), tie: pick(r, [0xb4371f, 0x2f5257, 0xdcb65a]), skin: PAL.skin, hair: pick(r, [0x4a2f1d, 0x9a9080, 0x2b1d14]), hat: pick(r, ['fedora', 'cap', 'straw', 'fedora']), hatCol: pick(r, [0x8b8468, 0x5c4630, 0xe0bd6a, 0x3c4146]), tache: r() < .3 });
 };
 
 const HEAD = loft([{ t: -.13, a: .035, b: .04, cy: .02 }, { t: -.1, a: .072, b: .078, cy: .012 }, { t: -.03, a: .1, b: .106 }, { t: .05, a: .108, b: .118 }, { t: .11, a: .09, b: .1, cy: -.005 }, { t: .145, a: .04, b: .05, cy: -.01 }], 12, 'y');
@@ -186,6 +187,8 @@ const CARS = {
   truck: { shape: 'truck', paint: 0x3f6076, trim: PAL.cream, wheel: 0xb4371f, r: .44, w: .17, wf: 1.75, wr: -1.75, track: .78 }
 };
 
+/* lacquer on the body, the wheels and the coach line */
+const lacquer = k => { ['paint', 'wheel', 'trim'].forEach(n => { k[n] = made('paint', k[n]); }); return k; };
 function fenders(b, k, col) {
   const x = k.track + .06, r = k.r + .13, y = k.r + .02;
   [1, -1].forEach(s => {
@@ -252,7 +255,7 @@ function carBody(b, k, crew = []) {
     b.box(0, 1.225, .72, 1.18, .02, .04, D); b.bar(0, 1.23, .72, 0, 1.6, .5, .018, P);
     if (k.light) { b.ball(.52, 1.15, .95, .1, .1, .12, lit(3, PAL.barn), 1); }
     /* cabin floor and seats */
-    b.box(0, .95, -.35, 1.36, .28, 1.9, 0x3a2a22); b.box(0, 1.0, -.32, 1.3, .42, .18, 0x6a4a34); b.box(0, 1.0, -1.2, 1.3, .42, .18, 0x6a4a34);
+    b.box(0, .95, -.35, 1.36, .28, 1.9, 0x3a2a22); [-.32, -1.2].forEach(z => b.box(0, 1.0, z, 1.3, .42, .18, made('rubber', 0x6a4a34)));
     crew.forEach((o, i) => o && bust(b, [.33, -.33, .3, -.3][i], i < 2 ? 1.25 : 1.23, i < 2 ? -.12 : -1.02, Object.assign({ drive: i === 0 }, o)));
     if (crew[0]) b.add(GEO.cyl(12), PAL.iron, .33, 1.13, .33, .19, .02, .19, 1.0);
   } else {
@@ -284,13 +287,13 @@ function carBody(b, k, crew = []) {
     }
     crew.forEach((o, i) => o && bust(b, [.3, -.3, .3, -.3][i], 1.23, i < 2 ? -.12 : -1.1, Object.assign({ drive: i === 0 }, o)));
   }
-  fenders(b, k, k.shape === 'sedan' ? D : 0x20282a);
+  fenders(b, k, k.shape === 'sedan' ? D : made('paint', 0x20282a));
 }
 
 /* A car you can move: body mesh plus four turning wheels. */
 const PLATES = {};
 function makeCar(kind, crew = [], over = {}) {
-  const k = Object.assign({}, CARS[kind], over), root = new THREE.Group(), body = new THREE.Group(), b = new Batch();
+  const k = lacquer(Object.assign({}, CARS[kind], over)), root = new THREE.Group(), body = new THREE.Group(), b = new Batch();
   carBody(b, k, crew);
   body.add(b.mesh()); root.add(body);
   if (k.plate) { const s = new SignBatch(), r = PLATES[k.plate] || (PLATES[k.plate] = Signs.text(k.plate, { w: 168, h: 84, bg: PAL.bone, fg: PAL.ink, fit: .66 })); s.add(r, -.52, .645, -2.524, .34, .17, Math.PI); body.add(s.mesh()); }
@@ -302,16 +305,16 @@ function makeCar(kind, crew = [], over = {}) {
 }
 /* A parked car, baked into scenery. */
 function parkCar(b, kind, x, y, z, ry, over = {}) {
-  const k = Object.assign({ parked: 1 }, CARS[kind], over);
+  const k = lacquer(Object.assign({ parked: 1 }, CARS[kind], over));
   b.at(x, y, z, ry); carBody(b, k);
   const g = wheelGeo(k);
-  [[1, k.wf], [-1, k.wf], [1, k.wr], [-1, k.wr]].forEach(([s, wz]) => b.add(g, (() => { const c = g.attributes.color.array; let i = -1; return () => { i++; return (Math.round(c[i * 3] * 255) << 16) | (Math.round(c[i * 3 + 1] * 255) << 8) | Math.round(c[i * 3 + 2] * 255); }; })(), s * k.track, k.r, wz));
+  [[1, k.wf], [-1, k.wf], [1, k.wr], [-1, k.wr]].forEach(([s, wz]) => b.add(g, (() => { const c = g.attributes.color.array; let i = -1; return () => { i++; return [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]]; }; })(), s * k.track, k.r, wz));
   b.end();
 }
 
 /* ================= FARM ================= */
 function hayWagon() {
-  const root = new THREE.Group(), b = new Batch(), R = 0xb4371f, W = 0xd9b45a;
+  const root = new THREE.Group(), b = new Batch(), R = made('paint', 0xb4371f), W = made('paint', 0xd9b45a);
   /* tractor */
   b.at(0, 0, 3.3);
   b.box(0, .75, .35, .5, .5, 2.1, R); b.box(0, 1.2, .8, .44, .16, 1.1, shade(R, .12)); b.box(0, .7, 1.42, .52, .62, .08, PAL.iron);
@@ -343,7 +346,7 @@ function cowGeo(r) {
 
 /* ================= THE FREIGHT ================= */
 function buildTrain() {
-  const root = new THREE.Group(), K = 0x263133, R = 0xb4371f, H = Math.PI / 2, wheels = [];
+  const root = new THREE.Group(), K = made('iron', 0x263133), R = made('paint', 0xb4371f), H = Math.PI / 2, wheels = [];
   const wheel = (g, x, y, z, r, c, spokes) => {
     const b = new Batch(); b.add(GEO.cyl(18), K, 0, 0, 0, r, .12, r, H); b.add(GEO.cyl(18), c, 0, 0, 0, r * .8, .13, r * .8, H);
     if (spokes) for (let i = 0; i < 6; i++) b.add(GEO.box, K, 0, 0, 0, .07, r * 1.6, .15, 0, 0, i * Math.PI / 6);
@@ -378,7 +381,8 @@ function buildTrain() {
   signs.add(rt, x - 3.6, 2.05, 1.37, 5.4, .86); signs.add(rt, x - 3.6, 2.05, -1.37, 5.4, .86, Math.PI);
   x -= 7.7;
   const paints = [0x8f3a24, 0x8f3a24, 0x6d4a2c, 0x8f3a24, 0x4a5a52, 0x8f3a24, 0x8f3a24, 0x6d4a2c, 0x8f3a24, 0x8f3a24, 0x4a5a52, 0x8f3a24, 0x6d4a2c, 0x8f3a24, 0x8f3a24, 0x4a5a52, 0x8f3a24, 0x6d4a2c]; let wave = null, riders = 0;
-  paints.forEach((c, i) => {
+  paints.forEach((raw, i) => {
+    const c = made('wood', raw);
     const L = 11.6, cx = x - L / 2;
     body.box(cx, .98, 0, L, 2.7, 2.8, c); body.gable(cx, 3.66, 0, L + .2, .42, 3, shade(c, -.3)); body.box(cx, 4.02, 0, L, .06, .5, 0x8a6a44);
     body.box(cx, 1.15, 1.42, 2.1, 2.3, .06, shade(c, -.18));
@@ -390,7 +394,7 @@ function buildTrain() {
     }
     for (let q = -5; q <= 5; q += 2) if (Math.abs(q) > 1.5) { body.box(cx + q, 1.0, 1.42, .1, 2.6, .05, shade(c, -.25)); body.box(cx + q, 1.0, -1.42, .1, 2.6, .05, shade(c, -.25)); }
     truck(cx + 4); truck(cx - 4);
-    if (c === 0x8f3a24) { signs.add(ri, cx - 3.3, 2.7, 1.46, 3.9, .62); signs.add(ri, cx + 3.3, 2.7, -1.46, 3.9, .62, Math.PI); }
+    if (raw === 0x8f3a24) { signs.add(ri, cx - 3.3, 2.7, 1.46, 3.9, .62); signs.add(ri, cx + 3.3, 2.7, -1.46, 3.9, .62, Math.PI); }
     x -= L + .7;
   });
   const cx = x - 4.2; body.box(cx, 1.0, 0, 8, 2.3, 2.6, R); body.box(cx, 3.3, 0, 8.6, .18, 2.9, K); body.box(cx - .6, 3.4, 0, 2.2, 1.0, 2.1, R); body.box(cx - .6, 4.4, 0, 2.6, .14, 2.4, K); [-2.6, 2.4].forEach(d => { body.box(cx + d, 2.0, 1.31, .9, .7, .03, lit(1, PAL.butter)); body.box(cx + d, 2.0, -1.31, .9, .7, .03, lit(1, PAL.butter)); }); truck(cx + 2.6); truck(cx - 2.6);
