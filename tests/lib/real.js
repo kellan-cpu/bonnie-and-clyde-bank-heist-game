@@ -68,7 +68,7 @@
     const few = mode === 'try', some = (a, n) => (few ? a.slice(0, n) : a); say('--- at the level the game picks by itself');
     for (const m of some(Object.keys(MOMENTS), 2)) {
       tell(`About two minutes. Now: ${m}`); MOMENTS[m](); await live(m); if (m !== 'front page') picture(m);
-      if (m === 'title') { press('b-start'); await wait(300); press('b-card'); await wait(200); key('keydown', 'ArrowUp'); await wait(2500); const v = Math.round(PARTS[1].car.speed * 2.237); key('keyup', 'ArrowUp'); key('keydown', 'Escape'); key('keyup', 'Escape'); await wait(300); const p = !$('pause').hidden; press('b-resume'); await wait(200); say(`keys: 2.5 s of gas gives ${v} mph; Esc pauses: ${p}; plays on after: ${Game.state === 'play'}`); }
+      if (m === 'title') { press('b-start'); await wait(300); press('b-card'); await wait(200); key('keydown', 'ArrowUp'); await wait(2500); const v = Math.round(PARTS[1].car.speed * 2.237); key('keyup', 'ArrowUp'); key('keydown', 'Escape'); key('keyup', 'Escape'); await wait(300); const p = !$('pause').hidden; press('b-resume'); await wait(200); say(`keys: 2.5 s of gas gives ${v} mph; Esc pauses: ${p}; plays on after: ${Game.state === 'play'}; level ${Quality.level}`); }
     }
     for (const i of some([0, 2, 4, 9], 1)) { tell(`About one minute. Now: ${PLACES[i][0]}`); free(PLACES[i]); await live(PLACES[i][0]); }
     say('--- at the best level'); pick('best'); for (const q of some(PLACES, 1)) { tell(`About one minute. Now: ${q[0]}, at its best`); free(q); await live(q[0]); picture(q[0]); }

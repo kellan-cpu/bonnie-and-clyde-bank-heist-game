@@ -191,17 +191,19 @@ const Quality = {
   /* what the player asked for in the pause menu: all of it, as little as possible, or whatever this machine can carry */
   choose() { const p = Game.picture; if (p !== 'auto' && !this.lock) this.own = this.level; this.lock = p !== 'auto'; this.set(p === 'best' ? this.best : p === 'fast' ? 0 : this.own ?? this.level); },
   /* behind the loading bar: draw the first view at the second lowest level, over and over for up to half a second, wait for the graphics card to finish each one, and begin at the level that fits.
-     The quickest one counts: a card that was asleep is three times as slow at first */
+     The quickest one counts: a card that was asleep is three times as slow at first. The best level draws more dots, on a large screen up to two and a half times as many. A card that needs 6 ms here has shown 60 and more
+     pictures a second there, and to go up later costs a short stop, with the first picture at the new level */
   gauge(draw) {
     if (this.lock) { draw(); return; } const g = Game.gl.getContext(), dot = new Uint8Array(4), time = () => { const t = performance.now(); World.tick = 0; draw(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, dot); return performance.now() - t; };
-    this.level = 1; this.apply(); time(); let ms = 1e4, all = 0; for (let i = 0; i < 50 && all < 500 && ms > 4 && !(i > 2 && ms > 60); i++) { const t = time(); all += t; ms = Math.min(ms, t); } this.took = ms; const l = Math.min(this.best, ms < 5 ? 3 : ms < 10 ? 2 : ms < 45 ? 1 : 0); if (l !== 1) { this.level = l; this.apply(); time(); }
+    this.level = 1; this.apply(); time(); let ms = 1e4, all = 0; for (let i = 0; i < 50 && all < 500 && ms > 4 && !(i > 2 && ms > 60); i++) { const t = time(); all += t; ms = Math.min(ms, t); } this.took = ms; const more = (this.ratio(3) / this.ratio(1)) ** 2, l = Math.min(this.best, ms < 7 && ms * more < 12.5 ? 3 : ms < 10 ? 2 : ms < 45 ? 1 : 0); if (l !== 1) { this.level = l; this.apply(); time(); }
   },
   set(l) { this.level = clamp(l, 0, this.best); this.sum = this.n = this.worst = this.slow = 0; this.fine = false; this.rest = 1.5; this.apply(); },
   apply() {
     const gl = Game.gl, l = this.level; this.fit(); gl.setSize(innerWidth, innerHeight, false); const size = [1024, 1024, 2048, 2048][l];
     [World.sun, Bank.sun].forEach(s => { if (!s) return; if (s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } } }); World.reach = [800, 1200, 1700, 2300][l]; Motes.size(l); AIR.fine.value = l > 0 ? 1 : 0; Film.fit(gl.domElement.width, gl.domElement.height, l); Sky.size(...[[256, 64, 16], [768, 192, 26], [1024, 256, 36], [1536, 384, 48]][l]); World.sun.shadow.autoUpdate = l > 0; World.tick = 0; Mirror.on = l >= 2; Mirror.place();
   },
-  fit() { Game.gl.setPixelRatio(Math.min(devicePixelRatio || 1, this.FINE[this.level], Math.sqrt(this.DOTS[this.level] / Math.max(1, innerWidth * innerHeight)))); },
+  ratio(l) { return Math.min(devicePixelRatio || 1, this.FINE[l], Math.sqrt(this.DOTS[l] / Math.max(1, innerWidth * innerHeight))); },
+  fit() { Game.gl.setPixelRatio(this.ratio(this.level)); },
   /* average the frame time without its longest frame, so one hitch costs nothing, and step down if it runs long */
   watch(dt) {
     const st = Game.state, play = st === 'play'; if (st !== this.st) { this.st = st; this.sum = this.n = this.worst = this.slow = 0; }
