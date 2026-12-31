@@ -57,8 +57,8 @@ There are four picture levels. The game measures how fast the computer is, picks
 | | |
 | --- | --- |
 | `index.html`, `css/`, `js/` | The game. There is no build step. |
-| `tools/one-file.py` | Packs the game into one HTML file that plays with no internet: `python3 tools/one-file.py` writes `dist/Bonnie-and-Clyde-1934.html`. |
-| `tests/` | Plays the game in a real browser and checks it: `npm install`, `npx playwright install chromium`, then `npm test`. `tests/real.html` times the game on your own graphics card; how to open it is written at the top of the file. |
+| `tools/one-file.py` | Packs the game into one HTML file that plays with no internet: `python3 tools/one-file.py` writes `dist/Bonnie-and-Clyde-1934.html`. With `--timed` it writes `dist/Time-the-game.html`: open that in Chrome and the game plays by itself for two or three minutes, then shows how fast it runs on your own graphics card. |
+| `tests/` | Plays the game in a real browser and checks it: `npm install`, `npx playwright install chromium`, then `npm test`. |
 | `licenses/` | Licence texts for the parts made by others. |
 
 A few things to know before changing the code:

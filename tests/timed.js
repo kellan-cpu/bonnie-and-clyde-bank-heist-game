@@ -1,0 +1,15 @@
+/* The copy that plays by itself and says how fast the game runs. usage: node tests/timed.js width height try     a little of everything it does
+                                                                  node tests/timed.js width height whole   the whole game, with a clock that runs as fast as it can and hardly anything drawn */
+const { open } = require('./lib/browser'), path = require('path'), OUT = path.resolve(__dirname, '../dist/Time-the-game.html'), [W, H] = process.argv.slice(2).map(Number), mode = process.argv[4] || 'try';
+(async () => {
+  require('child_process').execFileSync('python3', [path.resolve(__dirname, '../tools/one-file.py'), '--timed']); const { b, p } = await open(W || 640, H || 360), fails = [], ok = (t, v, x = '') => { console.log(v ? 'ok  ' : 'BAD ', t, x); if (!v) fails.push(t); }; await p.context().setOffline(true);
+  if (mode === 'whole') await p.addInitScript(() => {
+    let q = [], clock = 0; window.requestAnimationFrame = f => q.push(f); const turn = new MessageChannel(); turn.port1.onmessage = () => { clock += 1000 / 60; const now = q; q = []; now.forEach(f => f(clock)); turn.port2.postMessage(0); }; turn.port2.postMessage(0);
+    const look = setInterval(() => { try { if (Game.state === 'title') { clearInterval(look); const draw = Game.draw; Game.draw = () => { if (Game.wantPhoto) draw.call(Game); }; } } catch (e) { /* not there yet */ } }, 5);
+  });
+  await p.goto('file://' + encodeURI(OUT) + '#' + mode, { waitUntil: 'commit' }); const done = await p.waitForSelector('.timed', { timeout: 150000 }).then(() => true, () => false); ok('comes to an end', done); const t = await p.evaluate(() => document.getElementById('timed-out').textContent); console.log(t.replace(/^/gm, '    '));
+  ok('no errors', /errors: none/.test(t) && !/STOPPED/.test(t) && !p.errs.length, p.errs.slice(0, 3).join(' | ')); ok('it reached the title', /^title after/.test(t));
+  if (mode === 'whole') ok('played to the front page', /ended at: results, part \d, take 1500/.test(t)); if (mode === 'try') { ok('every kind of line is there', ['keys: ', 'Esc pauses: true', 'at the best level', 'change ', 'the whole game at its own speed', 'graphics errors: 0', 'broken: 0'].every(k => t.includes(k))); ok('pictures', await p.evaluate(() => [...document.querySelectorAll('.timed img')].every(i => i.src.length > 5000) && document.querySelectorAll('.timed img').length > 0)); }
+  ok('nothing stored', await p.evaluate(() => Object.keys(localStorage).length) === 0); await p.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {}); await p.click('.timed button'); await p.waitForTimeout(300); ok('copies the results', await p.evaluate(() => document.querySelector('.timed button').textContent === 'Copied')); await p.screenshot({ path: 'shots/timed.png' });
+  console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'all fine'); await b.close(); if (fails.length) process.exit(1);
+})().catch(e => { console.error('TEST', e.message.slice(0, 900)); process.exit(1); });

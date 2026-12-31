@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "test": "node tests/run.js",
-    "one-file": "python3 tools/one-file.py"
+    "one-file": "python3 tools/one-file.py",
+    "timed": "python3 tools/one-file.py --timed"
   },
   "devDependencies": {
     "playwright": "^1.63.0"
