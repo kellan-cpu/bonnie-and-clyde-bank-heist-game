@@ -69,28 +69,32 @@ const Plants = {
     const mat = this.mat; const LOD = [[38, .8, .018, 6, 1, true], [16, 1.25, .035, 5], [6, 2.05, .07, 4], [2, 3.6, .12, 3], [1, 6, .16, 3, .5]]; this.kinds = {}; let seed = 40;
     for (const id in this.KINDS) {
       const o = this.KINDS[id], T = this.grow(++seed, o), n = this.all.filter(t => t.kind === id).length; this.kinds[id] = LOD.map(([leaves, big, thin, sides, tufts, round], l) => {
-        const g = this.build(o, T, leaves, big, thin, sides, tufts, round), m = new THREE.InstancedMesh(g, mat, Math.max(1, l === 0 ? Math.min(n, 120) : l === 1 ? Math.min(n, 420) : n)), t = new THREE.InstancedBufferAttribute(new Float32Array(m.count * 3), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tint', t); m.max = m.count; m.count = 0; m.frustumCulled = false; m.castShadow = l < 2; m.receiveShadow = l < 3; m.visible = false; m.key = 0; scene.add(m); return m;
+        const g = this.build(o, T, leaves, big, thin, sides, tufts, round), m = new THREE.InstancedMesh(g, mat, Math.max(1, l === 0 ? Math.min(n, 120) : l === 1 ? Math.min(n, 420) : n)), t = new THREE.InstancedBufferAttribute(new Float32Array(m.count * 3), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tint', t); m.max = m.count; m.count = 0; m.frustumCulled = false; m.receiveShadow = l < 3; m.visible = false; m.key = 0; if (l < 3) m.renderOrder = l - 5; /* and before the ground */ scene.add(m); return m;
       });
     }
+    /* a coarser wood, for the car's mirror and to cast the shadows: the same trees in the same places, but the two finest kinds made of the leaves of the next one down */
+    this.spare = Object.values(this.kinds).flatMap(a => [0, 1].map(l => { const g = new THREE.BufferGeometry(), from = a[l + 1].geometry; for (const k of ['position', 'normal', 'color', 'sway']) g.setAttribute(k, from.attributes[k]); g.setIndex(from.index); g.setAttribute('tint', a[l].geometry.attributes.tint); const m = new THREE.InstancedMesh(g, mat, 1); m.instanceMatrix = a[l].instanceMatrix; m.frustumCulled = m.visible = false; m.castShadow = m.receiveShadow = true; m.renderOrder = l - 5; m.fine = a[l]; scene.add(m); return m; }));
     const E = new THREE.Euler(), Q = new THREE.Quaternion(), A = new THREE.Vector3(), S = new THREE.Vector3(), M = new THREE.Matrix4(); this.all.forEach((t, i) => { M.compose(A.set(t.x, t.y, t.z), Q.setFromEuler(E.set(0, t.turn, 0)), S.set(t.k, t.k * (.94 + (i * .37 % 1) * .16), t.k)); t.m = new Float32Array(M.elements); t.top = this.KINDS[t.kind].H * t.k; t.i = i + 1; });
   },
+  /* change over to the coarser wood, and back */
+  small(on) { this.spare.forEach(m => { const f = m.fine; m.count = f.count; m.visible = on && f.count > 0; f.visible = !on && f.count > 0; }); },
   NEAR: [[0, 0, 24, 110], [0, 18, 58, 190], [12, 36, 100, 300], [22, 60, 160, 440]],
   /* before each picture: which trees this camera can see, and how finely each has to be drawn. around: those behind it as well, for the mirror */
   place(cam, around = 0) {
     if (!this.kinds) return; const p = cam.position, [n0, n1, n2, n3] = this.NEAR[Quality.level], reach = World.reach + 60; cam.updateMatrixWorld(); _view.setFromProjectionMatrix(_proj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const L = this.lists || (this.lists = Object.fromEntries(Object.keys(this.kinds).map(k => [k, [[], [], [], [], []]]))); for (const k in L) L[k].forEach(a => { a.length = 0; });
-    for (const t of this.all) { const dx = t.x - p.x, dz = t.z - p.z, d = Math.sqrt(dx * dx + dz * dz) / t.k; if (d > reach) continue; const l = d < n0 ? 0 : d < n1 ? 1 : d < n2 ? 2 : d < n3 ? 3 : 4; if (d > 85 && d > around) { _ball.center.set(t.x, t.y + t.top * .5, t.z); _ball.radius = t.top * .62; if (!_view.intersectsSphere(_ball)) continue; } L[t.kind][l].push(t); }
-    for (const k in L) L[k].forEach((a, l) => { const m = this.kinds[k][l], n = Math.min(a.length, m.max); let key = n; for (let i = 0; i < n; i++) key = (key * 31 + a[i].i) | 0; m.visible = n > 0; if (key === m.key) return; m.key = key; m.count = n; const M = m.instanceMatrix, T = m.geometry.attributes.tint; for (let i = 0; i < n; i++) { M.array.set(a[i].m, i * 16); T.array.set(a[i].tint, i * 3); } M.updateRange.count = n * 16; T.updateRange.count = n * 3; M.needsUpdate = T.needsUpdate = true; });
+    for (const t of this.all) { const dx = t.x - p.x, dz = t.z - p.z, d = Math.sqrt(dx * dx + dz * dz) / t.k; if (d > reach) continue; const l = d < n0 ? 0 : d < n1 ? 1 : d < n2 ? 2 : d < n3 ? 3 : 4; if (d > 85 && d > around) { _ball.center.set(t.x, t.y + t.top * .5, t.z); _ball.radius = t.top * .62; if (!_view.intersectsSphere(_ball)) continue; } t.far = Math.floor(d * t.k / 3); L[t.kind][l].push(t); }
+    for (const k in L) L[k].forEach((a, l) => { if (l < 3) a.sort((x, y) => x.far - y.far); /* the nearest first: what stands behind it is then not painted at all */ const m = this.kinds[k][l], n = Math.min(a.length, m.max); let key = n; for (let i = 0; i < n; i++) key = (key * 31 + a[i].i) | 0; m.visible = n > 0; if (key === m.key) return; m.key = key; m.count = n; const M = m.instanceMatrix, T = m.geometry.attributes.tint; for (let i = 0; i < n; i++) { M.array.set(a[i].m, i * 16); T.array.set(a[i].tint, i * 3); } M.updateRange.count = n * 16; T.updateRange.count = n * 3; M.needsUpdate = T.needsUpdate = true; });
   }
 };
 
 /* ---------- the grass, the young wheat, the clover and last year's stubble ---------- */
 const Meadow = {
-  N: 256, B: 16, SPAN: 128, /* the map of the ground round the camera: 256 by 256 points half a metre apart, kept up a block of 16 at a time */
-  COUNT: [0, 3200, 7600, 15000], REACH: [0, 28, 46, 66],
+  N: 256, B: 16, SPAN: 128, /* the map of the ground where the grass grows: 256 by 256 points half a metre apart, kept up a block of 16 at a time */
+  COUNT: [0, 3200, 7600, 15000], SIZE: [0, 22, 44, 88], /* at each level: how many tufts, and how wide the patch is that grows a little ahead of the camera */
   paint() {
     this.U = { uTurf: { value: null }, uMid: { value: new THREE.Vector4() }, uWheel: { value: new THREE.Vector4(0, 1e5, 0, 1) }, uBreeze: Plants.U.uBreeze };
     this.mat = pbr({ side: THREE.DoubleSide, look: { key: 'grass', uniforms: this.U, vcommon: `attribute vec4 at; uniform sampler2D uTurf; uniform vec4 uMid, uWheel; uniform float uTime, uBreeze; varying vec4 vG; varying vec3 vF; ${FIELDLIB}`, vertex: `
-      { float S = at.z, seed = at.w, s2 = fract(seed * 57.31), s3 = fract(seed * 131.7), b = position.z, t = position.y; vec2 eye = uMid.xy + uMid.zw * S * .34, p = at.xy * S; p += S * floor((eye - p) / S + .5); float far = length(p - eye) / (S * .5); vec4 g = textureLod(uTurf, p / ${this.SPAN}. + .5 / ${this.N}., 0.);
+      { float S = at.z, seed = at.w, s2 = fract(seed * 57.31), s3 = fract(seed * 131.7), b = position.z, t = position.y; vec2 eye = uMid.xy + uMid.zw * S * .34, p = at.xy * S; p += S * floor((eye - p) / S + .5); float far = length(p - eye) / (S * .5); vec4 g = textureLod(uTurf, p / ${this.SPAN}., 0.);
         float tall = .3 * g.g, wide = .017, lean = .5, flower = step(.93, s2) * step(.3, g.g); vec3 c0 = pow(vec3(.47, .585, .27), vec3(2.2)), c1 = pow(vec3(.66, .74, .36), vec3(2.2)), petal = s3 < .86 ? vec3(.9, .62, .02) : vec3(.8, .78, .7);
         if (g.b > .5) {
           vec2 f, d; float r, r2; fieldId(p, f, r, r2, d); float u = dot(p, vec2(-d.y, d.x)) + 5. * sin(dot(p, d) * .028 + r * 20.) + g.r * .9; vec2 e = min(f, vec2(124., 96.) - f); float m = min(e.x, e.y); flower = 0.;
@@ -103,7 +107,7 @@ const Meadow = {
           tall *= g.g;
         }
         if (g.a > .5) { tall = 1.15 * g.g; wide = .02; lean = .22; flower = step(.7, s2); petal = vec3(.2, .11, .05); c0 = pow(vec3(.42, .46, .22), vec3(2.2)); c1 = pow(vec3(.72, .68, .38), vec3(2.2)); } /* reeds */
-        tall *= (.62 + .76 * s3) * smoothstep(1., .66, far); wide *= 1. + far * S * .035;
+        tall *= (.62 + .76 * s3) * smoothstep(1., .66, far); wide *= (1. + far * S * .035) * min(1., .25 + 3.75 * tall); /* short grass is fine grass */
         /* the car presses it down */
         vec2 q = p - uWheel.xy; q = vec2(dot(q, vec2(uWheel.w, -uWheel.z)), dot(q, uWheel.zw)); float under = smoothstep(1.25, .75, abs(q.x)) * smoothstep(3., 2.2, abs(q.y)); tall *= 1. - .86 * under;
         float a = b * 1.047 + seed * 6.283, l = lean * (.45 + .8 * fract(seed * 17. + b * .37)); vec2 dir = vec2(cos(a), sin(a)), side = vec2(-dir.y, dir.x); vec3 o = vec3(p.x, g.r - .03, p.y); vec3 n;
@@ -117,30 +121,44 @@ const Meadow = {
       #endif` } });
   },
   init(scene) {
-    const n = this.N, M = n / this.B, tex = this.tex = new THREE.DataTexture(new Uint16Array(n * n * 4), n, n, THREE.RGBAFormat, THREE.HalfFloatType); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; this.bit = new THREE.DataTexture(new Uint16Array(this.B * this.B * 4), this.B, this.B, THREE.RGBAFormat, THREE.HalfFloatType); this.slots = new Array(M * M).fill(null); this.order = []; for (let i = -M / 2; i < M / 2; i++) for (let j = -M / 2; j < M / 2; j++) this.order.push([i, j, Math.hypot(i, j) * 8]); this.order.sort((a, b) => a[2] - b[2]);
+    const n = this.N, M = n / this.B, tex = this.tex = new THREE.DataTexture(new Uint16Array(n * n * 4), n, n, THREE.RGBAFormat, THREE.HalfFloatType); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; this.bit = new THREE.DataTexture(new Uint16Array(this.B * this.B * 4), this.B, this.B, THREE.RGBAFormat, THREE.HalfFloatType); this.slots = new Array(M * M).fill(null); this.fresh = []; this.order = []; for (let i = -M / 2; i < M / 2; i++) for (let j = -M / 2; j < M / 2; j++) this.order.push([i, j, Math.hypot(i, j) * 8]); this.order.sort((a, b) => a[2] - b[2]);
     /* one tuft: six blades and, now and then, a flower */
     const P = [], I = []; for (let b = 0; b < 6; b++) { const k = P.length / 3; P.push(-1, 0, b, 1, 0, b, -.72, .52, b, .72, .52, b, 0, 1, b); I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4); } { const k = P.length / 3; for (let q = 0; q < 6; q++) P.push(Math.cos(q * TAU / 6), Math.sin(q * TAU / 6), 8); for (let q = 1; q < 5; q++) I.push(k, k + q, k + q + 1); }
     const g = this.geo = new THREE.InstancedBufferGeometry(), r = rng(5), most = this.COUNT[3], at = new Float32Array(most * 4); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(I);
     for (let i = 0; i < most; i++) { at[i * 4] = r(); at[i * 4 + 1] = r(); at[i * 4 + 2] = i < 3200 ? 22 : i < 7600 ? 44 : 88; at[i * 4 + 3] = r(); } g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.instanceCount = 0;
     this.U.uTurf.value = tex; this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false; scene.add(this.mesh);
   },
+  /* on a road, or on the sand beside it */
+  sand(x, z) { const n = World.nearRoad(x, z, null, true); return !!n && n.e < 1.3; },
   /* what stands at one spot: how high the ground is, how long the grass, whether it is a field, whether it is reeds */
   spot(x, z, o) {
     const g = World.ground(x, z, _turf); o[0] = g.y; o[1] = o[2] = o[3] = 0; const f = g.surf === 'field', t = Math.abs(z - TRACK_Z); if (!f && g.surf !== 'grass' || t < 5.4) return;
-    let k = 1; if (z < -150 && x > -900 && x < 1500) { const L = World.lakeD(x, z); if (L > -24) { k = smooth(-15, -24, L); if (L > -9 && L < -1.5 && Math.sin(x * .061) + Math.sin(z * .053 + x * .02) > .55) { o[1] = 1; o[3] = 1; return; } } if (World.cityD(x, z) > -30) { if (g.surf !== 'grass') return; k = .42; } } else if (z > 560) { const d = World.creekD(x, z); if (d < 26) { k = smooth(12, 26, d); if (d < 10.5 && d > 7 && Math.sin(x * .09) + Math.sin(z * .07) > .3) { o[1] = .8; o[3] = 1; return; } } }
-    if (!f) { const n = World.nearRoad(x, z, null, true); if (n && n.e < 9) k *= .25 + .6 * smooth(.5, 5, n.e); if (n && n.e < .35) k = 0; if (World.inTown(x, z, 2)) k *= .34; }
+    let k = 1; if (z < -150 && x > -900 && x < 1500) { const L = World.lakeD(x, z); if (L > -24) { k = smooth(-15, -24, L); if (L > -9 && L < -1.5 && Math.sin(x * .061) + Math.sin(z * .053 + x * .02) > .55) { if (!this.sand(x, z)) o[1] = o[3] = 1; return; } } if (World.cityD(x, z) > -30) { if (g.surf !== 'grass') return; k = .42; } } else if (z > 560) { const d = World.creekD(x, z); if (d < 26) { k = smooth(12, 26, d); if (d < 10.5 && d > 7 && Math.sin(x * .09) + Math.sin(z * .07) > .3) { if (!this.sand(x, z)) { o[1] = .8; o[3] = 1; } return; } } }
+    if (!f) { const n = World.nearRoad(x, z, null, true), town = World.inTown(x, z, 2); if (n && n.e < 9) { if (n.e < 1.3) return; /* sand */ k *= .25 + .6 * smooth(.5, 5, n.e); if (!town) o[0] += .03; /* the mown strip lies on top of the land */ } if (town) k *= .34; }
     const c = World.solids.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)); if (c) for (const s of c) { const dx = x - s.x, dz = z - s.z; if (s.r ? s.kind !== 'post' && s.kind !== 'cow' && dx * dx + dz * dz < s.r * s.r : Math.abs(dx * s.c - dz * s.s) < s.hx + .1 && Math.abs(dx * s.s + dz * s.c) < s.hz + .1) return; }
     o[1] = k; o[2] = f ? 1 : 0;
   },
-  fill(gl, bi, bj, blank) {
-    const B = this.B, a = this.bit.image.data, H = THREE.DataUtils.toHalfFloat, o = _spot, s = this.SPAN / this.N; if (blank) a.fill(0); else for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { this.spot((bi * B + i + .5) * s, (bj * B + j + .5) * s, o); const q = (j * B + i) * 4; for (let k = 0; k < 4; k++) a[q + k] = H(o[k]); }
-    const M = this.N / B, m = v => ((v % M) + M) % M; gl.copyTextureToTexture(_at.set(m(bi) * B, m(bj) * B), this.bit, this.tex);
+  /* one block of the map: what grows there, or nothing. Nothing is a length far below zero, so that the tufts right beside it, which take half of their height from there, stay away as well */
+  fill(bi, bj, blank) {
+    const n = this.N, B = this.B, M = n / B, m = v => ((v % M) + M) % M, x = m(bi) * B, y = m(bj) * B, a = this.tex.image.data, H = THREE.DataUtils.toHalfFloat, o = _spot, s = this.SPAN / n; this.fresh.push([x, y]);
+    for (let j = 0; j < B; j++) { let q = ((y + j) * n + x) * 4; if (blank) for (let i = 0; i < B; i++) { a[q++] = 0; a[q++] = NONE; a[q++] = 0; a[q++] = 0; } else for (let i = 0; i < B; i++) { this.spot((bi * B + i + .5) * s, (bj * B + j + .5) * s, o); for (let k = 0; k < 4; k++) a[q++] = H(o[k]); } }
   },
-  /* once a frame: bring the map up to date near the camera, a block or two at a time, or all that shows when the picture has jumped */
-  step(gl, cam, car) {
-    const l = Quality.level, n = this.COUNT[l], far = this.REACH[l]; this.mesh.visible = n > 0 && !Game.indoors; this.geo.instanceCount = n; if (!this.mesh.visible) return; const p = cam.position, d = cam.getWorldDirection(_dir), h = Math.hypot(d.x, d.z) || 1; this.U.uMid.value.set(p.x, p.z, d.x / h, d.z / h); if (car) this.U.uWheel.value.set(car.x, car.air ? 1e5 : car.z, Math.sin(car.yaw), Math.cos(car.yaw)); else this.U.uWheel.value.set(0, 1e5, 0, 1);
-    const M = this.N / this.B, m = v => ((v % M) + M) % M, ci = Math.floor(p.x / 8), cj = Math.floor(p.z / 8), jump = !this.last || Math.hypot(p.x - this.last[0], p.z - this.last[1]) > 25; this.last = [p.x, p.z]; let left = jump ? 40 : 2;
-    for (const [i, j, e] of this.order) { if (e > far + 6) break; const bi = ci + i, bj = cj + j, q = m(bi) * M + m(bj), key = bi * 8192 + bj; if (this.slots[q] === key) continue; if (left > 0) { left--; this.fill(gl, bi, bj, false); this.slots[q] = key; } else if (this.slots[q] !== -1) { this.fill(gl, bi, bj, true); this.slots[q] = -1; } }
+  /* what is new in the map goes to the graphics card: a few blocks one by one, many as one piece */
+  send(gl) {
+    const F = this.fresh, n = this.N, B = this.B, a = this.tex.image.data, b = this.bit.image.data; if (F.length > 12) this.tex.needsUpdate = true;
+    else for (const [x, y] of F) { for (let j = 0; j < B; j++) { const q = ((y + j) * n + x) * 4; b.set(a.subarray(q, q + B * 4), j * B * 4); } gl.copyTextureToTexture(_at.set(x, y), this.bit, this.tex); } F.length = 0;
+  },
+  /* once a frame: bring the map up to date round the patch where grass can be seen, a few blocks at a time and more when the picture has jumped. First comes what is close to the camera, then the rest of the patch, then
+     what lies round it, ready for when the camera turns. The map has its middle where the patch has: kept round the camera it would not reach the far end, and the grass there would stand as high as the land behind you.
+     Where there was no time yet, nothing grows. still: this camera takes one picture only, so everything in it has to stand now */
+  step(gl, cam, car, still) {
+    const l = Quality.level, n = this.COUNT[l], S = this.SIZE[l]; this.mesh.visible = n > 0 && !Game.indoors; this.geo.instanceCount = n; if (!this.mesh.visible) return; const p = cam.position, d = cam.getWorldDirection(_dir), h = Math.hypot(d.x, d.z) || 1; this.U.uMid.value.set(p.x, p.z, d.x / h, d.z / h); if (car) this.U.uWheel.value.set(car.x, car.air ? 1e5 : car.z, Math.sin(car.yaw), Math.cos(car.yaw)); else this.U.uWheel.value.set(0, 1e5, 0, 1);
+    const M = this.N / this.B, m = v => ((v % M) + M) % M, ex = p.x + d.x / h * S * .34, ez = p.z + d.z / h * S * .34, ci = Math.floor(ex / 8), cj = Math.floor(ez / 8), jump = !this.last || Math.hypot(ex - this.last[0], ez - this.last[1]) > 25; this.last = [ex, ez]; let left = still ? 1e3 : jump ? 16 : 6;
+    for (let k = 0; k < (still ? 2 : 3); k++) for (const [i, j] of this.order) {
+      const bi = ci + i, bj = cj + j, q = m(bi) * M + m(bj), key = bi * 8192 + bj; if (this.slots[q] === key) continue; const x = bi * 8 + 4, z = bj * 8 + 4; if (Math.hypot(x - ex, z - ez) > S / 2 + (k < 2 ? 6 : 20) || (!k && Math.hypot(x - p.x, z - p.z) > 20)) continue;
+      if (left > 0) { left--; this.fill(bi, bj, false); this.slots[q] = key; } else if (k === 1 && this.slots[q] !== -1) { this.fill(bi, bj, true); this.slots[q] = -1; }
+    }
+    if (this.fresh.length) this.send(gl);
   }
 };
-const _turf = {}, _spot = [0, 0, 0, 0], _at = new THREE.Vector2();
+const _turf = {}, _spot = [0, 0, 0, 0], _at = new THREE.Vector2(), NONE = THREE.DataUtils.toHalfFloat(-1000);

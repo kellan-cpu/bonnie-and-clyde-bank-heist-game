@@ -82,6 +82,15 @@ class Road {
     }
     return { s: bs, d: Math.sqrt(best), i: bi, off: Math.sign(side) * Math.sqrt(best) };
   }
+  /* from a place to one piece of the road, squared */
+  gap(i, x, z) { const ax = this.X[i], az = this.Z[i], ex = this.X[i + 1] - ax, ez = this.Z[i + 1] - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1), px = x - ax - ex * t, pz = z - az - ez * t; return px * px + pz * pz; }
+  /* only the distance, exactly as near() gives it, for whoever asks thousands of times: each square of 16 m keeps the few pieces that can be nearest to anything inside it.
+     `most` (always the same for one road): whoever asks does not care how far it is beyond that, and gets a very large number */
+  dist(x, z, most = 1e9) {
+    const a = Math.floor(x / 16), b = Math.floor(z / 16), k = a * 4096 + b, D = this.squares || (this.squares = new Map()); let L = D.get(k), best = 1e9;
+    if (!L) { const m = Array.from({ length: this.n - 1 }, (_, i) => Math.sqrt(this.gap(i, a * 16 + 8, b * 16 + 8))), near = Math.min(...m), far = near + 22.7; /* the diagonal of a square */ D.set(k, L = near - 11.4 > most ? [] : [...m.keys()].filter(i => m[i] < far)); }
+    for (const i of L) { const d = this.gap(i, x, z); if (d < best) best = d; } return Math.sqrt(best);
+  }
 }
 
 /* ================= THE WORLD ================= */
@@ -186,7 +195,7 @@ const World = {
   },
   creekD(x, z) {
     if (z < 560 || z > 1200 || x < 200) return 1e3;
-    return this.creek.near(x, z).d;
+    return this.creek.dist(x, z, 110); /* nothing asks for more than land() below */
   },
   /* open country, before roads are cut in */
   land(x, z, forRoad = false) {
@@ -206,7 +215,7 @@ const World = {
     if (z > -60 || x < -1100 || x > 1700 || z < -1950) return -400;
     const both = (a, b) => { const h = Math.max(70 - Math.abs(a - b), 0) / 70; return Math.min(a, b) - h * h * 17.5; };
     const south = lerp(-436, -262, smooth(230, 440, x)) + 15 * Math.sin(x * .013 + 1) + 7 * Math.sin(x * .037) - z, west = x + 640 + 50 * Math.sin(z * .008), east = 1235 + 40 * Math.sin(z * .009 + .4) - 190 * smooth(-480, -240, z) - x, north = z + 1520 + 45 * Math.sin(x * .006), d = both(both(south, north), both(west, east));
-    if (open || d < -30) return d; return Math.min(d, Math.abs(x - 700) < 90 && z > -640 ? this.byId.sect.near(x, z).d - 10 : 1e3, Math.hypot(x - ISLE.x, z - ISLE.z) - ISLE.r);
+    if (open || d < -30) return d; return Math.min(d, Math.abs(x - 700) < 90 && z > -640 ? this.byId.sect.dist(x, z) - 10 : 1e3, Math.hypot(x - ISLE.x, z - ISLE.z) - ISLE.r);
   },
   /* how high the water stands at a place, or far below everything where there is none */
   water(x, z) { return z < -150 ? (x > -720 && x < 1420 && this.lakeD(x, z) > 0 ? LAKE_Y : -99) : z > 560 && this.creekD(x, z) < 8.5 ? CREEK_Y : -99; },
@@ -487,13 +496,15 @@ const World = {
   tree(x, z, k = 1, kind = null) {
     const r = this.rnd, y = this.ground(x, z).y - .15, q = kind || (r() < .82 ? 'round' : 'poplar');
     const G = pick(r, [0x5f8a48, 0x6f9a4c, 0x4f7a45, 0x7ba350, 0x557f50, 0x8aa84f]);
-    this.trees++; if (z < -150 && (this.lakeD(x, z) > -9 || this.cityD(x, z) > -40)) { if (q !== 'poplar') { r(); if (q !== 'bloom') { r(); r(); } } return; } /* under water now: roll the same dice, so that every other tree stays where it was */
+    this.trees++; if (this.watched(x, z) || (z < -150 && (this.lakeD(x, z) > -9 || this.cityD(x, z) > -40))) { if (q !== 'poplar') { r(); if (q !== 'bloom') { r(); r(); } } return; } /* in the way, or under water now: roll the same dice, so that every other tree stays where it was */
     const turn = (x * 12.9898 + z * 78.233) % TAU;
     if (q === 'poplar') Plants.add(x, y, z, k, 'poplar', G, turn);
     else if (q === 'bloom') Plants.add(x, y, z, k, 'bloom', pick(r, [0xf6d3c8, 0xfdf0e6, 0xf2c0ba]), turn);
     else { const R = (2.5 + r() * 1.1) / 3.05, h = r(), a = r() * TAU; Plants.add(x, y, z, k * R, h < .4 ? 'oak' : h < .7 ? 'maple' : 'elm', G, a); }
     this.circle(x, z, q === 'round' ? .42 * k : .34 * k, 'tree');
   },
+  /* between one of the jumps and the camera that watches it, from the foot of the ramp to where the car comes down: a tree here would hide the car */
+  watched(x, z) { return JUMPS.some(j => { const T = [j.cam, [j.x, j.z - j.l], [j.x, j.z + 45]], k = T.map(([a, b], i) => { const [c, d] = T[(i + 1) % 3]; return Math.sign((c - a) * (z - b) - (d - b) * (x - a)); }); return k[0] === k[1] && k[1] === k[2]; }); },
   clear(x, z, m) { const n = this.nearRoad(x, z); return !(n && n.e < m) && Math.abs(z - TRACK_Z) > 9 && !(this.keep || []).some(k => Math.hypot(x - k[0], z - k[1]) < k[2]); },
   plantTrees() {
     const r = this.rnd, H = this.byId.hill;

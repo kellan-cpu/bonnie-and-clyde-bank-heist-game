@@ -69,6 +69,7 @@ A few things to know before changing the code:
 - `World.rnd()` lays out the town from a fixed seed. Adding or removing a call moves everything placed after it.
 - The tests take over the game's loop by looking for `this.frame(` in it.
 - All shaders are built while the game opens, the large ones first, at the same time as the world is put together (`Shaders` in `js/main.js`). On Windows a large one can take a second, so one that is only built when it is first drawn stops the game for that long. Changing the picture level must not need a new one either: what differs between levels is a number, not a shader.
+- Grass takes its height from a small map of the ground in view, which is kept up a few blocks at a time (`Meadow` in `js/plants.js`). The car's mirror and the shadows use a coarser set of the same trees (`Plants.small`).
 - `node tests/pictures.js 3` draws sixteen places at the best level and reports any shader that fails or comes late.
 
 ## Made with

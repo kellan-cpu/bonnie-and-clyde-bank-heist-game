@@ -28,10 +28,10 @@
   };
   /* average, 99th of a hundred, and longest */
   const of = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? [s.reduce((x, y) => x + y, 0) / n, s[Math.min(n - 1, Math.floor(n * .99))], s[n - 1]].map(v => v.toFixed(1)).join(' / ') : '-'; };
-  /* so many seconds as a player sees them. What happens while the window is out of sight does not count */
-  const live = (name, s = S) => new Promise(ok => { cpu = []; gpu = []; const f = []; let t0 = 0, last = 0, w = Timed.away; const go = t => {
-    if (!t0) { t0 = t; on = true; } else if (w === Timed.away) f.push(t - last); else { w = Timed.away; t0 += t - last; } last = t; if (t - t0 < s * 1000 || !f.length) return requestAnimationFrame(go);
-    on = false; say(`${name.padEnd(24)} ${(1000 * f.length / f.reduce((x, y) => x + y, 0)).toFixed(1).padStart(6)} fps  frame ${of(f).padEnd(19)} work ${of(cpu).padEnd(19)} card ${of(gpu).padEnd(19)} over 34 ms: ${f.filter(v => v > 34).length}  level ${Quality.level}`); ok(); }; requestAnimationFrame(go); });
+  /* so many seconds as a player sees them, beginning with the first picture of a new place, which has the most to do. What happens while the window is out of sight does not count */
+  const live = (name, s = S) => new Promise(ok => { cpu = []; gpu = []; on = true; const f = [], long = []; let t0 = 0, last = 0, busy = 0, w = Timed.away; const go = t => {
+    if (!t0) t0 = t; else if (w === Timed.away) { f.push(t - last); if (t - last > 34) long.push(busy.toFixed(0)); } else { w = Timed.away; t0 += t - last; } last = t; busy = cpu[cpu.length - 1] || 0; if (t - t0 < s * 1000 || !f.length) return requestAnimationFrame(go);
+    on = false; say(`${name.padEnd(24)} ${(1000 * f.length / f.reduce((x, y) => x + y, 0)).toFixed(1).padStart(6)} fps  frame ${of(f).padEnd(19)} work ${of(cpu).padEnd(19)} card ${of(gpu).padEnd(19)} over 34 ms: ${long.length}${long.length ? ' (work in ' + (long.length > 1 ? 'those' : 'that one') + ' ' + long.slice(0, 5).join(', ') + ')' : ''}  level ${Quality.level}`); ok(); }; requestAnimationFrame(go); });
   const skip = (until, max = 300) => { for (let i = 0; i < max * 60 && !until(i / 60); i++) { Game.tick(1 / 60); if (Game.wantPhoto) Game.draw(); } World.tick = 0; };
   const ride = () => Bot.follow(Bot.path([[-452, 2.1], [-200, 2.1], [-40, 2.1], [-8, 1.6], [2.6, -10], [2.7, -40], [2.7, -90], [1, -112], [-4, -122], [-6.7, -128.6]]), (s, R, k) => { const left = R.len - s; return left < 1.6 ? 0 : Math.min(left * .8 + 1.2, World.inTown(k.x, k.z) ? 8.6 : 15); });
   const rob = () => { robber = BankBot({ events: 1, think: .6, shoot: 1, look: 80, settle: 40 }); }, flee = () => { robber = null; Bot.chase({ nails: 1, vmax: 32, noise: .1 }); };
@@ -78,13 +78,13 @@
   };
   /* the whole job in one sitting */
   const whole = async (most = mode === 'try' ? 3 : 330) => {
-    say('--- the whole game at its own speed'); Input.drive = hands; robber = null; Game.title(); await wait(1200); press('b-start'); await wait(900); press('b-card'); ride(); const slow = [], per = {}, levels = []; let last = 0, t1 = 0, w = Timed.away, part = 1, two = 0, seen = 0;
-    await new Promise(done => { const step = t => {
+    say('--- the whole game at its own speed'); Input.drive = hands; robber = null; Game.title(); await wait(1200); press('b-start'); await wait(900); press('b-card'); ride(); const slow = [], per = {}, levels = []; let busy = 0, last = 0, t1 = 0, w = Timed.away, part = 1, two = 0, seen = 0;
+    on = true; await new Promise(done => { const step = t => {
       if (!t1) t1 = last = t; const c = Game.part === 3 ? Chase.car : PARTS[1].car, state = Cut.on ? 'scene' : Game.state, k = `part ${Game.part} ${state}`, r = per[k] || (per[k] = { n: 0, sum: 0, late: 0, long: 0, worst: 0 }), d = w === Timed.away ? t - last : 0, at = ((t - t1) / 1000).toFixed(1); w = Timed.away; last = t; if (!levels.length || levels[levels.length - 1][1] !== Quality.level) { levels.push([at + ' s', Quality.level]); tell(`About ${Math.max(1, Math.round((most - (t - t1) / 1000) / 60))} minutes.`); }
-      if (d > 0) { r.n++; r.sum += d; if (d > 20) r.late++; if (d > 34) { r.long++; slow.push(`${at.padStart(6)} s  ${d.toFixed(0).padStart(4)} ms  ${k.padEnd(14)} at ${Math.round(c.x)}, ${Math.round(c.z)}`); } r.worst = Math.max(r.worst, d); }
+      if (d > 0) { r.n++; r.sum += d; if (d > 20) r.late++; if (d > 34) { r.long++; slow.push(`${at.padStart(6)} s  ${d.toFixed(0).padStart(4)} ms, work ${busy.toFixed(0).padStart(3)}  ${k.padEnd(14)} at ${Math.round(c.x)}, ${Math.round(c.z)}`); } r.worst = Math.max(r.worst, d); } busy = cpu[cpu.length - 1] || 0; cpu.length = gpu.length = 0;
       if (Game.part === 2 && state === 'card' && !two) two = t; if (two && t - two > 1500 && state === 'card' && Game.part === 2) { two = Infinity; press('b-card'); rob(); } if (Game.part === 3 && part !== 3) { part = 3; flee(); } if (state === 'results' && !seen) seen = t;
       if (t - t1 > most * 1000 || state === 'fail' || (seen && t - seen > 1500)) return done(); requestAnimationFrame(step); }; requestAnimationFrame(step); });
-    say(`played for ${Math.round((last - t1) / 1000)} s and ended at: ${Game.state}, part ${Game.part}, take ${Game.carry.take}; picture level over time ${JSON.stringify(levels)}`); Object.entries(per).forEach(([k, r]) => { if (r.n) say(`${k.padEnd(16)} ${(r.sum / 1000).toFixed(0).padStart(4)} s  ${(1000 * r.n / r.sum).toFixed(1).padStart(6)} fps  over 20 ms: ${String(r.late).padStart(4)}  over 34 ms: ${String(r.long).padStart(3)}  worst ${r.worst.toFixed(0)} ms`); });
+    on = false; say(`played for ${Math.round((last - t1) / 1000)} s and ended at: ${Game.state}, part ${Game.part}, take ${Game.carry.take}; picture level over time ${JSON.stringify(levels)}`); Object.entries(per).forEach(([k, r]) => { if (r.n) say(`${k.padEnd(16)} ${(r.sum / 1000).toFixed(0).padStart(4)} s  ${(1000 * r.n / r.sum).toFixed(1).padStart(6)} fps  over 20 ms: ${String(r.late).padStart(4)}  over 34 ms: ${String(r.long).padStart(3)}  worst ${r.worst.toFixed(0)} ms`); });
     say('every frame over 34 ms: ' + slow.length); slow.slice(0, 60).forEach(say); Input.drive = hands; robber = null;
   };
   const sums = () => { const P = Game.gl.info.programs, bad = P.filter(p => !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map(p => p.name + ' ' + (gl.getProgramInfoLog(p.program) || '').trim().slice(0, 200)); say(`graphics errors: ${gl.getError()}, lost: ${gl.isContextLost()}, ${P.length} shaders, broken: ${bad.length} ${bad.join(' | ')}`); };

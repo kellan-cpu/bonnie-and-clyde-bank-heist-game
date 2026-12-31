@@ -93,7 +93,7 @@ const Water = {
   },
   /* squares of water, small beside the causeway, where they really rise and fall, and large farther out */
   lake(scene) {
-    const P = [], K = [], I = [], S = World.byId.sect, ids = new Map(), out = (x, z) => Math.max(0, Math.min(z < -230 ? S.near(x, z).d - 4 : 1e3, Math.hypot(x - ISLE.x, z - ISLE.z) - ISLE.r + 8));
+    const P = [], K = [], I = [], S = World.byId.sect, ids = new Map(), out = (x, z) => Math.max(0, Math.min(z < -230 ? S.dist(x, z) - 4 : 1e3, Math.hypot(x - ISLE.x, z - ISLE.z) - ISLE.r + 8));
     const v = (x, z) => { const k = x + ',' + z; let i = ids.get(k); if (i === undefined) { i = P.length / 3; ids.set(k, i); const deep = LAKE_Y - World.ground(x, z).y; P.push(x, LAKE_Y, z); K.push(deep, smooth(74, 50, out(x, z)) * clamp(deep / 1.4, 0, 1)); } return i; };
     const cell = (x, z, s) => {
       if (World.lakeD(x + s / 2, z + s / 2, true) < -s * .75 - 20) return; const d = out(x + s / 2, z + s / 2) - s * .7;

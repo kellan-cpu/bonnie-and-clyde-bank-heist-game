@@ -21,7 +21,9 @@ const Game = {
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; Plants.U.uBreeze.value = this.calm ? .22 : 1; this.load(); if (hot.open) this.open = Math.max(this.open, hot.open); this.tidy(Object.assign({}, hot.album, this.album), Object.assign({}, hot.roam, this.roam));
     const bar = (t, f) => { $('load-t').textContent = t; $('load-b').style.width = Math.round(f * 100) + '%'; }, rest = () => new Promise(r => setTimeout(r, 0));
     let gl = null; try { gl = this.gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); if (!gl.capabilities.isWebGL2) throw 0; } catch (e) { return this.broken('This game needs WebGL 2, and the browser would not start it. Try another browser, or turn on hardware acceleration in its settings.'); }
-    gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; const w = this.world = new THREE.Scene(), air = this.air = new THREE.Scene(); Film.init(gl); Sky.build(gl, w); Shaders.early(gl);
+    gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; const w = this.world = new THREE.Scene(), air = this.air = new THREE.Scene(), sh = gl.shadowMap, cast = sh.render;
+    /* by the time this is called, what goes into the picture itself has been chosen */ sh.render = (l, s, c) => { const wood = s === w && sh.autoUpdate; if (wood) Plants.small(true); cast.call(sh, l, s, c); if (wood) Plants.small(false); };
+    Film.init(gl); Sky.build(gl, w); Shaders.early(gl);
     $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = 'The graphics driver stopped. Reload the page to carry on; finished parts are saved.'; if (!this.covered) this.broken(this.lost); /* never over a page someone is reading */ });
     await Promise.race([Promise.all(['700 20px Jost', '400 20px Limelight', '800 20px Jost', '600 20px Jost', '400 20px "League Gothic"'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 4500))]);
     Signs.init(); World.init(w); Rig.cam = new THREE.PerspectiveCamera(58, 1, .4, 9000);
@@ -121,8 +123,8 @@ const Game = {
     UI.settle(); const gl = this.gl, indoors = this.part === 2 && !Cut.on; if (this.wantPhoto && --this.wantPhoto === 0) this.shoot(); this.lift();
     Sky.step(gl, this.aged || 0); Water.step(this.aged || 0); this.aged = 0; if (indoors) Bank.picture(gl); else { this.look(Rig.cam); if (this.state === 'play' && !Cut.on && (this.part === 3 || (this.part === 4 && Law.state === 'chase' && !Roam.shot && !Roam.from))) Mirror.draw(gl); else Mirror.hide(); if (this.part === 3 && !Cut.on) Hurt.draw(gl); }
   },
-  /* one picture of the country, on the whole page or on a part of it */
-  look(cam, view) { const p = PARTS[this.part], c = p && p.car; Plants.place(cam, Mirror.shown ? 420 : 0); Streets.place(cam); this.under(cam); Meadow.step(this.gl, cam, c && c.x !== undefined ? c : null); const q = cam.position; AIR.expo.value = Day.expo * (1 + .36 * (1 - Sky.U.uMoon.value) * smooth(4, 70, World.cityD(q.x, q.z)) * smooth(70, 25, q.y)); /* between tall buildings the eye opens up a little */ Film.draw(this.gl, this.world, cam, this.air, { sun: World.sun, view }); AIR.expo.value = Day.expo; },
+  /* one picture of the country, on the whole page or on a part of it. still: a single one, not one of many in a row. The photo at the crossing is taken in the middle of the race and makes do with the grass that stands there already */
+  look(cam, view, still = cam !== Rig.cam) { const p = PARTS[this.part], c = p && p.car; Plants.place(cam, Mirror.shown ? 420 : 0); Streets.place(cam); this.under(cam); if (cam !== this.pcam) Meadow.step(this.gl, cam, c && c.x !== undefined ? c : null, still); const q = cam.position; AIR.expo.value = Day.expo * (1 + .36 * (1 - Sky.U.uMoon.value) * smooth(4, 70, World.cityD(q.x, q.z)) * smooth(70, 25, q.y)); /* between tall buildings the eye opens up a little */ Film.draw(this.gl, this.world, cam, this.air, { sun: World.sun, view }); AIR.expo.value = Day.expo; },
   /* the ten cars nearest the camera, for the dark patch that each of them has under it */
   under(cam) {
     const p = cam.position, L = [], add = (x, z, yaw, l) => { const d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < 4900) L.push([d, x, z, yaw, l]); }; Object.values(Cast.cars).forEach(c => { if (c.root.visible && !(c.air && c.y - c.g.y > .5)) add(c.x, c.z, c.yaw, c.kind === 'truck' ? 3 : 2.2); });
@@ -226,7 +228,7 @@ const Mirror = {
   draw(gl) {
     if (!this.on || !this.fits || Input.held.back || (Game.part === 3 && Chase.beat === 2)) return this.hide(); if (!this.shown) { this.shown = true; $('mirror').hidden = false; this.place(); }
     const c = PARTS[Game.part].car, s = Math.sin(c.yaw), k = Math.cos(c.yaw), m = this.cam; m.position.set(c.x - s * 2.6, c.y + 2.3, c.z - k * 2.6); m.lookAt(c.x - s * 40, c.y + .4 + Math.sin(c.pitch) * 30, c.z - k * 40);
-    if ((this.n = (this.n || 0) + 1) % 2) { gl.shadowMap.autoUpdate = false; AIR.out.value = 1; gl.setRenderTarget(this.rt); gl.render(Game.world, m); gl.setRenderTarget(null); gl.shadowMap.autoUpdate = true; }
+    if ((this.n = (this.n || 0) + 1) % 2) { const turf = Meadow.mesh.visible; Meadow.mesh.visible = false; /* it only grows ahead of the camera */ gl.shadowMap.autoUpdate = false; AIR.out.value = 1; Plants.small(true); gl.setRenderTarget(this.rt); gl.render(Game.world, m); gl.setRenderTarget(null); Plants.small(false); gl.shadowMap.autoUpdate = true; Meadow.mesh.visible = turf; }
     gl.autoClear = false; gl.setViewport(...this.r); gl.render(this.sc, this.o); gl.setViewport(0, 0, innerWidth, innerHeight); gl.autoClear = true;
   }
 };
@@ -257,7 +259,7 @@ const Press = {
     rows.forEach(([a, b]) => { const r = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; r.append(x, y); dl.append(r); }); $('np-best').hidden = !c.record; this.halftone(c.photo || this.stock()); t('np-c', c.photo ? 'The bandit car at the Rock Island crossing.' : 'The timber south of Stuart where the car was found.');
   },
   /* no crossing picture: use the last view of the timber */
-  stock() { World.tick = 0; Game.look(Rig.cam); return Game.crop(); },
+  stock() { World.tick = 0; Game.look(Rig.cam, null, true); return Game.crop(); },
   /* newsprint: stretch the greys, then one row of dots at an angle */
   halftone(src) {
     const o = $('np-photo'), W = o.width = 1080, H = o.height = 810, g = o.getContext('2d'), step = 5.6, d = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, k = src.width / W, n = src.width * src.height, L = new Float32Array(n), hist = new Uint32Array(256);
